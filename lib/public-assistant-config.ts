@@ -29,7 +29,15 @@ export function isPublicAssistantConfigRequest(method: string, pathname: string)
     (method === "GET" || method === "OPTIONS");
 }
 
-export function createPublicAssistantConfigHandlers(lookupAssistant: AssistantConfigLookup) {
+export type AssistantConfigRateLimiter = (
+  request: Request,
+  assistantId: string,
+) => Promise<{ status: "allowed" | "rate_limited" | "service_unavailable"; retryAfter?: number }>;
+
+export function createPublicAssistantConfigHandlers(
+  lookupAssistant: AssistantConfigLookup,
+  rateLimiter?: AssistantConfigRateLimiter,
+) {
   return {
     async GET(request: Request): Promise<Response> {
       if (hasDisallowedPublicChatOrigin(request)) {
@@ -39,6 +47,24 @@ export function createPublicAssistantConfigHandlers(lookupAssistant: AssistantCo
       const assistantId = new URL(request.url).searchParams.get("assistant_id");
       if (!assistantId || !assistantIdPattern.test(assistantId)) {
         return publicChatJson(request, { error: "A valid assistant ID is required." }, { status: 400 });
+      }
+
+      if (rateLimiter) {
+        const rateLimit = await rateLimiter(request, assistantId);
+        if (rateLimit.status === "service_unavailable") {
+          return publicChatJson(request, { error: "Assistant configuration is unavailable." }, { status: 503 });
+        }
+        if (rateLimit.status === "rate_limited") {
+          const response = publicChatJson(
+            request,
+            { error: "Too many requests. Please try again later." },
+            { status: 429 },
+          );
+          if (rateLimit.retryAfter) {
+            response.headers.set("Retry-After", String(rateLimit.retryAfter));
+          }
+          return response;
+        }
       }
 
       try {

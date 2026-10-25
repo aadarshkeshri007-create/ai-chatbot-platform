@@ -183,3 +183,14 @@ test("public handoff route and widget frame enforce expiry, idempotency, empty c
   assert.match(widgetFrame, /contactSubmittingRef\.current/);
   assert.match(widgetFrame, /contactRequestIdRef\.current/);
 });
+
+test("public handoff poll rate limit fails closed when Redis is unavailable", async () => {
+  const { checkHandoffPollRateLimit } = await import("./rate-limit.ts");
+  const request = new Request("https://support.example/api/public/handoff?handoff_id=11111111-1111-4111-8111-111111111111&access_token=abcdefghijklmnopqrstuvwxyz123456", {
+    headers: {
+      "x-vercel-forwarded-for": "198.51.100.12",
+    },
+  });
+  const result = await checkHandoffPollRateLimit(request, "11111111-1111-4111-8111-111111111111");
+  assert.equal(result.status, "service_unavailable");
+});

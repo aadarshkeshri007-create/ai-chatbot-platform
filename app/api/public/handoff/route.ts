@@ -15,7 +15,7 @@ import {
   publicChatJson,
   publicChatOptions,
 } from "@/lib/public-chat-cors";
-import { checkPublicChatRateLimit } from "@/lib/rate-limit";
+import { checkHandoffPollRateLimit, checkPublicChatRateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isMissingSchemaFieldError } from "@/lib/supabase/error";
 import { hashWidgetSessionToken, WIDGET_SESSION_TOKEN_PATTERN } from "@/lib/widget-conversation";
@@ -486,7 +486,19 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const handoffId = params.get("handoff_id");
   const token = params.get("access_token");
-  if (!handoffId || !token || token.length > 200) return genericError(request);
+  if (!handoffId || !assistantIdPattern.test(handoffId) || !token || !/^[A-Za-z0-9_-]{20,100}$/.test(token)) {
+    return genericError(request);
+  }
+
+  const rateLimit = await checkHandoffPollRateLimit(request, handoffId);
+  if (rateLimit.status === "service_unavailable") {
+    return genericError(request, 503);
+  }
+  if (rateLimit.status === "rate_limited") {
+    const response = genericError(request, 429);
+    if (rateLimit.retryAfter) response.headers.set("Retry-After", String(rateLimit.retryAfter));
+    return response;
+  }
 
   try {
     const supabase = createAdminClient();

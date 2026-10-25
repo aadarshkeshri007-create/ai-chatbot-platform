@@ -106,3 +106,22 @@ test("missing or invalid IDs and missing assistants return safe errors with glob
   assert.equal(missing.headers.get("access-control-allow-origin"), allowedOrigin);
   assert.deepEqual(await missing.json(), { error: "Assistant configuration is unavailable." });
 });
+
+test("enforces rate limiting before lookup and sets Retry-After header", async () => {
+  let lookupCalled = false;
+  const handlers = createPublicAssistantConfigHandlers(
+    async () => {
+      lookupCalled = true;
+      return { data: { brand_color: "#12abef", allowed_domains: null } };
+    },
+    async () => ({ status: "rate_limited", retryAfter: 15 }),
+  );
+
+  const response = await handlers.GET(withAllowedOrigin(new Request(apiUrl, {
+    headers: { origin: allowedOrigin },
+  })));
+  assert.equal(response.status, 429);
+  assert.equal(lookupCalled, false, "Database lookup must be prevented when rate limited");
+  assert.equal(response.headers.get("retry-after"), "15");
+  assert.deepEqual(await response.json(), { error: "Too many requests. Please try again later." });
+});

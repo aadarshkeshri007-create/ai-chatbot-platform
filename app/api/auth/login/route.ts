@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
+import { checkLoginRateLimit } from "@/lib/rate-limit";
 
 type LoginCredentials = { email: string; password: string };
 
@@ -49,6 +50,23 @@ export async function POST(request: NextRequest) {
 
     if (!credentials.email || !credentials.password) {
         return invalidCredentialsResponse(request, isForm);
+    }
+
+    const rateLimit = await checkLoginRateLimit(request, credentials.email);
+    if (rateLimit.status === "rate_limited") {
+        if (isForm) {
+            return NextResponse.redirect(new URL("/login", request.url), 303);
+        }
+        return NextResponse.json(
+            { error: "Too many login attempts. Please try again later." },
+            {
+                status: 429,
+                headers: {
+                    "Cache-Control": "no-store",
+                    ...(rateLimit.retryAfter ? { "Retry-After": String(rateLimit.retryAfter) } : {}),
+                },
+            },
+        );
     }
 
     const response = isForm
