@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isMissingSchemaFieldError } from "@/lib/supabase/error";
 
 export async function GET(request: Request) {
   const supabase = await createClient();
@@ -10,18 +11,50 @@ export async function GET(request: Request) {
   const selectedView = view === "resolved" || view === "archived" ? view : "active";
   const requestedPage = Number(new URL(request.url).searchParams.get("page") ?? 0);
   const page = Number.isSafeInteger(requestedPage) && requestedPage >= 0 ? Math.min(requestedPage, 10000) : 0;
-  let query = supabase
+  type HandoffListRow = {
+    id: string;
+    assistant_id: string;
+    conversation_id: string | null;
+    customer_name: string | null;
+    customer_email: string | null;
+    customer_phone?: string | null;
+    reason: string;
+    latest_message: string | null;
+    status: string;
+    created_at: string;
+    updated_at: string;
+    archived_at: string | null;
+  };
+  let primary = supabase
     .from("handoff_requests")
-    .select("id, assistant_id, conversation_id, customer_name, customer_email, reason, latest_message, status, created_at, updated_at, archived_at")
+    .select("id, assistant_id, conversation_id, customer_name, customer_email, customer_phone, reason, latest_message, status, created_at, updated_at, archived_at")
     .eq("owner_user_id", user.id)
     .order("updated_at", { ascending: false })
     .range(page * 100, page * 100 + 100);
-  if (selectedView === "archived") query = query.not("archived_at", "is", null);
+  if (selectedView === "archived") primary = primary.not("archived_at", "is", null);
   else {
-    query = query.is("archived_at", null);
-    query = selectedView === "resolved" ? query.eq("status", "resolved") : query.neq("status", "resolved");
+    primary = primary.is("archived_at", null);
+    primary = selectedView === "resolved" ? primary.eq("status", "resolved") : primary.neq("status", "resolved");
   }
-  const { data: handoffs, error } = await query;
+  const primaryResult = await primary;
+  let handoffs: HandoffListRow[] | null = primaryResult.data as HandoffListRow[] | null;
+  let error: { code?: string; message?: string } | null = primaryResult.error;
+  if (isMissingSchemaFieldError(error)) {
+    let fallback = supabase
+      .from("handoff_requests")
+      .select("id, assistant_id, conversation_id, customer_name, customer_email, reason, latest_message, status, created_at, updated_at, archived_at")
+      .eq("owner_user_id", user.id)
+      .order("updated_at", { ascending: false })
+      .range(page * 100, page * 100 + 100);
+    if (selectedView === "archived") fallback = fallback.not("archived_at", "is", null);
+    else {
+      fallback = fallback.is("archived_at", null);
+      fallback = selectedView === "resolved" ? fallback.eq("status", "resolved") : fallback.neq("status", "resolved");
+    }
+    const fallbackResult = await fallback;
+    handoffs = fallbackResult.data as HandoffListRow[] | null;
+    error = fallbackResult.error;
+  }
   if (error) {
     console.error("[handoffs] list-failed");
     return NextResponse.json({ error: "Unable to load support requests." }, { status: 500 });

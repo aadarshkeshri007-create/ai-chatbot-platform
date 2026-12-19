@@ -1,7 +1,8 @@
-import { Message } from "@/types/message";
+import type { Message } from "@/types/message";
 import MessageBubble from "@/components/chat/MessageBubble";
 import TypingIndicator from "@/components/chat/TypingIndicator";
 import EmptyState from "@/components/chat/EmptyState";
+import styles from "./conversation.module.css";
 
 type ChatMessagesProps = {
   messages: Message[];
@@ -13,6 +14,8 @@ type ChatMessagesProps = {
   welcomeMessage: string;
   suggestions: string[];
   assistantSettingsLoading: boolean;
+  restoring: boolean;
+  setup?: React.ReactNode;
   onFeedback?: (assistant: Message, question: Message, type: "helpful" | "not_helpful" | "report_issue", category?: string) => Promise<void>;
 };
 
@@ -26,6 +29,8 @@ export default function ChatMessages({
   welcomeMessage,
   suggestions,
   assistantSettingsLoading,
+  restoring,
+  setup,
   onFeedback,
 }: ChatMessagesProps) {
   // Determine if this is a "new chat" empty state:
@@ -43,13 +48,27 @@ export default function ChatMessages({
     messages[messages.length - 1].role === "assistant" &&
     messages[messages.length - 1].content === "";
 
+  let priorQuestion: Message | undefined;
+  const questions: (Message | undefined)[] = [];
+  for (const item of messages) {
+    if (item.role === "user") priorQuestion = item;
+    questions.push(priorQuestion);
+  }
+
   return (
     <section
       ref={messagesContainerRef}
       onScroll={onScroll}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--background)] px-4 py-4 scrollbar-thin [overflow-anchor:none] sm:px-6 sm:py-5 transition-colors duration-150"
+      className={styles.scroll}
+      aria-label="Test conversation"
     >
-      {isNewChat ? (
+      {setup}
+      {restoring ? (
+        <div className={styles.transcript} role="status" aria-label="Loading conversation">
+          <div className="skeleton ml-auto h-12 w-2/5 rounded-xl" />
+          <div className="skeleton h-24 w-3/4 rounded-xl" />
+        </div>
+      ) : isNewChat ? (
         <EmptyState
           assistantName={assistantName}
           welcomeMessage={welcomeMessage}
@@ -57,8 +76,13 @@ export default function ChatMessages({
           loading={assistantSettingsLoading}
           onSuggestionClick={onSuggestionClick}
         />
+      ) : messages.length === 0 ? (
+        <div className={styles.welcome}>
+          <h2>No messages yet</h2>
+          <p className={styles.welcomeText}>Ask a question to continue this test conversation.</p>
+        </div>
       ) : (
-        <div className="mx-auto flex max-w-3xl flex-col gap-3">
+        <div className={styles.transcript} role="log" aria-label="Conversation messages" aria-live="polite" aria-busy={loading}>
           {messages.map((message, index) => {
             // Skip rendering the empty placeholder if we're showing the indicator
             if (
@@ -68,8 +92,7 @@ export default function ChatMessages({
             ) {
               return null;
             }
-            const priorQuestion = [...messages.slice(0, index)].reverse().find((item) => item.role === "user");
-            return <MessageBubble key={message.id} message={message} question={priorQuestion} onFeedback={loading ? undefined : onFeedback} />;
+            return <MessageBubble key={message.id} message={message} question={questions[index]} assistantName={assistantName} onFeedback={loading ? undefined : onFeedback} />;
           })}
 
           {isStreaming && <TypingIndicator />}

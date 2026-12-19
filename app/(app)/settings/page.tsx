@@ -28,6 +28,9 @@ import { normalizeAllowedDomainInput } from "@/lib/public-chat-origin";
 import { DEFAULT_BRAND_COLOR, getBrandTextColor, normalizeBrandColor } from "@/lib/brand-color";
 import PageFrame from "@/components/PageFrame";
 import PageHeader from "@/components/PageHeader";
+import desk from "@/components/workspace/operations.module.css";
+import Button from "@/components/Button";
+import { FIELD_CONTROL_CLASS, SELECT_CONTROL_CLASS } from "@/components/Field";
 
 /* ── Types ─────────────────────────────────────── */
 
@@ -45,28 +48,31 @@ function RadioGroup<T extends string>({
     disabled?: boolean;
 }) {
     return (
-        <div className="flex flex-wrap gap-1.5">
-            {options.map((option) => (
-                <label
-                    key={option.value}
-                    className={`relative inline-flex min-h-11 items-center cursor-pointer rounded-lg border px-3 py-2 text-xs font-medium transition-all duration-150 focus-within:ring-2 focus-within:ring-[var(--focus)] focus-within:ring-offset-2 ${disabled ? "cursor-not-allowed opacity-60" : ""} ${
-                        value === option.value
-                            ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-link)] shadow-sm"
-                            : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:bg-[var(--background)]"
-                    }`}
-                >
-                    <input
-                        type="radio"
-                        name={name}
-                        value={option.value}
-                        checked={value === option.value}
-                        disabled={disabled}
-                        onChange={() => onChange(option.value)}
-                        className="absolute inset-0 h-full w-full opacity-0"
-                    />
-                    {option.label}
-                </label>
-            ))}
+        <div role="radiogroup" aria-label={name.replaceAll("-", " ")} className="inline-flex max-w-full flex-wrap gap-1 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--background)] p-1">
+            {options.map((option) => {
+                const selected = value === option.value;
+                return (
+                    <label
+                        key={option.value}
+                        className={`relative inline-flex min-h-10 cursor-pointer items-center rounded-[0.45rem] px-3 py-1.5 text-xs font-medium transition-[background-color,color] duration-150 ease-out focus-within:ring-2 focus-within:ring-[var(--focus)] focus-within:ring-offset-1 ${disabled ? "cursor-not-allowed opacity-60" : ""} ${
+                            selected
+                                ? "bg-[var(--accent-soft)] text-[var(--accent-link)]"
+                                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                    >
+                        <input
+                            type="radio"
+                            name={name}
+                            value={option.value}
+                            checked={selected}
+                            disabled={disabled}
+                            onChange={() => onChange(option.value)}
+                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                        />
+                        {option.label}
+                    </label>
+                );
+            })}
         </div>
     );
 }
@@ -440,87 +446,124 @@ export default function SettingsPage() {
 
     return (
         <PageFrame>
-            <div className="mx-auto w-full max-w-4xl">
-                {/* ── Fixed Header ─────────────────── */}
+            <div className="mx-auto w-full max-w-6xl">
                 <PageHeader
-                    eyebrow="Workspace configuration"
                     title="Settings"
-                    description="Shape how your assistant represents your business, answers customers, and appears in the embedded experience."
+                    description="Manage your assistant’s identity, widget, reply preferences, and workspace appearance."
                 />
 
-                <nav aria-label="Settings sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-[var(--border)] pb-2 text-sm scrollbar-thin">
-                    {[["settings-assistant", "Assistant"], ["settings-domains", "Domains"], ["settings-general", "General"], ["settings-ai", "AI preferences"], ["settings-account", "Account"]].map(([id, label]) => (
-                        <a key={id} href={`#${id}`} className="shrink-0 rounded-md px-3 py-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">{label}</a>
+                <div className={desk.settingsLayout}>
+                <nav aria-label="Settings sections" className={desk.settingsNav}>
+                    {[["settings-assistant", "Assistant identity"], ["settings-domains", "Assistant ID"], ["settings-general", "Appearance"], ["settings-ai", "Response behavior"], ["settings-account", "Account"]].map(([id, label]) => (
+                        <a
+                            key={id}
+                            href={`#${id}`}
+                        >
+                            {label}
+                        </a>
                     ))}
                 </nav>
 
-                <form id="settings-assistant" onSubmit={handleAssistantSettingsSave} className="mb-6 scroll-mt-4">
+                <div className="min-w-0 space-y-5">
+                <form id="settings-assistant" onSubmit={handleAssistantSettingsSave} className={desk.settingsCard}>
                     <div className="border-b border-[var(--border)] pb-4">
-                        <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                        <h2 className="text-lg font-semibold tracking-[-0.022em] text-[var(--text-primary)]">
                             Assistant identity
                         </h2>
                         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                            These details appear in your chat and guide your AI assistant.
+                            These details appear in your widget and guide how your AI assistant answers visitors.
                         </p>
                     </div>
 
-                    <fieldset disabled={identityLoading || identitySaving} className="grid gap-x-6 gap-y-5 border-b border-[var(--border)] py-6 sm:grid-cols-2">
+                    <fieldset disabled={identityLoading || identitySaving} className="grid min-w-0 gap-x-6 gap-y-5 pt-5 sm:grid-cols-2">
                         <div>
-                            <label htmlFor="business-name" className="text-xs font-medium text-[var(--text-primary)] dark:text-[var(--text-secondary)]">Business Name</label>
-                            <input id="business-name" value={businessName} onChange={(event) => setBusinessName(event.target.value)} maxLength={ASSISTANT_SETTINGS_LIMITS.businessName} required className="mt-1.5 w-full min-h-[44px] sm:min-h-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--border)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]" />
+                            <label htmlFor="business-name" className="text-[13px] font-medium text-[var(--text-primary)]">Business name</label>
+                            <input id="business-name" value={businessName} onChange={(event) => setBusinessName(event.target.value)} maxLength={ASSISTANT_SETTINGS_LIMITS.businessName} required className={`${FIELD_CONTROL_CLASS} mt-1.5 min-h-11`} />
                         </div>
                         <div>
-                            <label htmlFor="assistant-name" className="text-xs font-medium text-[var(--text-primary)] dark:text-[var(--text-secondary)]">Assistant Name</label>
-                            <input id="assistant-name" value={assistantName} onChange={(event) => setAssistantName(event.target.value)} maxLength={ASSISTANT_SETTINGS_LIMITS.assistantName} required className="mt-1.5 w-full min-h-[44px] sm:min-h-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--border)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]" />
+                            <label htmlFor="assistant-name" className="text-[13px] font-medium text-[var(--text-primary)]">Assistant name</label>
+                            <input id="assistant-name" value={assistantName} onChange={(event) => setAssistantName(event.target.value)} maxLength={ASSISTANT_SETTINGS_LIMITS.assistantName} required className={`${FIELD_CONTROL_CLASS} mt-1.5 min-h-11`} />
                         </div>
                         <div className="sm:col-span-2">
-                            <label htmlFor="welcome-message" className="text-xs font-medium text-[var(--text-primary)] dark:text-[var(--text-secondary)]">Welcome Message</label>
-                            <textarea id="welcome-message" value={welcomeMessage} onChange={(event) => setWelcomeMessage(event.target.value)} maxLength={ASSISTANT_SETTINGS_LIMITS.welcomeMessage} required rows={2} className="mt-1.5 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--border)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]" />
+                            <label htmlFor="welcome-message" className="text-[13px] font-medium text-[var(--text-primary)]">Welcome message</label>
+                            <textarea id="welcome-message" value={welcomeMessage} onChange={(event) => setWelcomeMessage(event.target.value)} maxLength={ASSISTANT_SETTINGS_LIMITS.welcomeMessage} required rows={2} className={`${FIELD_CONTROL_CLASS} mt-1.5 resize-y`} />
                         </div>
                         <div className="sm:col-span-2">
-                            <label htmlFor="custom-instructions" className="text-xs font-medium text-[var(--text-primary)] dark:text-[var(--text-secondary)]">Custom Instructions</label>
-                            <p className="mt-1 text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Business guidance may shape answers, but grounding and safety rules always take precedence.</p>
-                            <textarea id="custom-instructions" value={customInstructions} onChange={(event) => setCustomInstructions(event.target.value)} maxLength={ASSISTANT_SETTINGS_LIMITS.customInstructions} rows={4} className="mt-1.5 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--border)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]" />
-                            <p className="mt-1 text-right text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">{customInstructions.length}/{ASSISTANT_SETTINGS_LIMITS.customInstructions}</p>
+                            <label htmlFor="custom-instructions" className="text-[13px] font-medium text-[var(--text-primary)]">Custom instructions</label>
+                            <p className="mt-1 text-xs text-[var(--text-muted)]">Business guidance may shape tone and focus, while grounding and safety rules always take precedence.</p>
+                            <textarea id="custom-instructions" value={customInstructions} onChange={(event) => setCustomInstructions(event.target.value)} maxLength={ASSISTANT_SETTINGS_LIMITS.customInstructions} rows={4} className={`${FIELD_CONTROL_CLASS} mt-1.5 resize-y`} />
+                            <p className="mt-1 text-right font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{customInstructions.length}/{ASSISTANT_SETTINGS_LIMITS.customInstructions}</p>
                         </div>
-                        <div className="sm:col-span-2 mt-1 border-t border-[var(--border)] pt-3 dark:border-[var(--border)]">
+
+                        {/* Brand Color */}
+                        <div className="sm:col-span-2 border-t border-[var(--border)] pt-5">
                             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                                 <div>
-                                    <label htmlFor="assistant-brand-color" className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)] dark:text-[var(--text-primary)]">Widget brand color</label>
-                                    <p className="mt-1 text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">One color sets the launcher, widget header, customer bubbles, and primary actions.</p>
-                                    {!brandColorAvailable && <p role="status" className="mt-1 text-xs text-[var(--warning)] dark:text-[var(--warning)]">Apply the brand color migration to save this setting. The default color remains active until then.</p>}
+                                    <label htmlFor="assistant-brand-color" className="text-[13px] font-semibold text-[var(--text-primary)]">Widget brand color</label>
+                                    <p className="mt-1 text-xs text-[var(--text-secondary)]">Sets the launcher, widget header, customer bubbles, and primary actions.</p>
+                                    {!brandColorAvailable && <p role="status" className="mt-1 text-xs text-[var(--warning)]">Apply the brand color migration to save this setting. The default color remains active until then.</p>}
                                 </div>
-                                <div className="flex items-center gap-3">
-                                    <input id="assistant-brand-color" type="color" value={brandColor} onChange={(event) => setBrandColor(event.target.value)} disabled={!brandColorAvailable} aria-label="Widget brand color" className="h-11 w-14 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--border)] dark:bg-[var(--surface-muted)]" />
-                                    <code className="text-sm font-medium text-[var(--text-primary)] dark:text-[var(--text-primary)]">{brandColor}</code>
+                                <div className="flex items-center gap-2.5">
+                                    {identityLoading ? (
+                                        <>
+                                            <div className="skeleton h-10 w-12 rounded-[var(--radius-control)]" />
+                                            <div className="skeleton h-7 w-20 rounded-md" />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <input
+                                                id="assistant-brand-color"
+                                                type="color"
+                                                value={brandColor}
+                                                onChange={(event) => setBrandColor(event.target.value)}
+                                                disabled={!brandColorAvailable}
+                                                aria-label="Widget brand color"
+                                                className="h-10 w-12 cursor-pointer rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-1 shadow-[var(--shadow-control)] disabled:cursor-not-allowed disabled:opacity-60"
+                                            />
+                                            <code className="rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-mono text-xs font-medium text-[var(--text-primary)]">{brandColor}</code>
+                                        </>
+                                    )}
                                 </div>
                             </div>
-                            <div className="mt-4 flex max-w-md overflow-hidden rounded-xl border border-[var(--border)] shadow-sm dark:border-[var(--border)]" aria-label="Widget brand preview">
-                                <div className="flex-1 bg-[var(--surface)] p-3 dark:bg-[var(--surface)]">
-                                    <div className="-mx-3 -mt-3 mb-3 px-3 py-2 text-sm font-semibold" style={{ backgroundColor: brandColor, color: getBrandTextColor(brandColor) }}>Your Assistant</div>
-                                    <div className="mb-2 w-fit rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text-primary)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]">How can I help?</div>
-                                    <div className="ml-auto w-fit rounded-xl px-3 py-2 text-xs" style={{ backgroundColor: brandColor, color: getBrandTextColor(brandColor) }}>Track my order</div>
-                                    <div className="mt-2 flex justify-end"><span className="rounded-full px-3 py-1.5 text-xs font-semibold shadow" style={{ backgroundColor: brandColor, color: getBrandTextColor(brandColor) }}>●</span></div>
+
+                            {identityLoading ? (
+                                <div className="skeleton mt-4 h-32 max-w-sm rounded-[var(--radius-panel)]" aria-hidden="true" />
+                            ) : (
+                                <div className="mt-4 max-w-sm overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]" aria-label="Widget brand preview">
+                                    <div className="flex items-center justify-between px-4 py-2.5 text-xs font-semibold" style={{ backgroundColor: brandColor, color: getBrandTextColor(brandColor) }}>
+                                        <span>{assistantName || "Your Assistant"}</span>
+                                        <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" aria-hidden="true" />
+                                    </div>
+                                    <div className="space-y-2.5 bg-[var(--background)] p-3.5">
+                                        <div className="w-fit max-w-[85%] rounded-[var(--radius-control)] rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text-primary)]">
+                                            How can I help today?
+                                        </div>
+                                        <div className="ml-auto w-fit max-w-[85%] rounded-[var(--radius-control)] rounded-br-sm px-3 py-2 text-xs font-medium" style={{ backgroundColor: brandColor, color: getBrandTextColor(brandColor) }}>
+                                            Track my order
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
                         </div>
-                        <div className="sm:col-span-2 mt-1 border-t border-[var(--border)] pt-3 dark:border-[var(--border)]">
+
+                        {/* Suggested Questions */}
+                        <div className="sm:col-span-2 border-t border-[var(--border)] pt-5">
                             <div className="flex items-baseline justify-between gap-3">
-                                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Suggested Questions</h3>
+                                <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">Suggested questions</h3>
                                 {suggestedQuestionsAvailable && (
-                                    <span className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">{suggestedQuestions.length}/{MAX_SUGGESTED_QUESTIONS}</span>
+                                    <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{suggestedQuestions.length}/{MAX_SUGGESTED_QUESTIONS}</span>
                                 )}
                             </div>
-                            <p className="mt-1 text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                Show up to {MAX_SUGGESTED_QUESTIONS} questions in your chat before a customer types. Defaults are shown when none are saved.
+                            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                                Show up to {MAX_SUGGESTED_QUESTIONS} starter prompts before a visitor types. Defaults appear when none are saved.
                             </p>
                             {!suggestedQuestionsAvailable && (
-                                <p role="status" className="mt-2 text-[11px] text-[var(--warning)] dark:text-[var(--warning)]">
-                                    Not available yet — the database migration that adds the suggested questions column has not been applied.
+                                <p role="status" className="mt-2 text-xs text-[var(--warning)]">
+                                    Not available yet — apply the suggested questions migration first.
                                 </p>
                             )}
                             {suggestedQuestionsAvailable && (
-                                <div className="mt-2 flex flex-col gap-2">
+                                <div className="mt-3 flex flex-col gap-2">
                                     {suggestedQuestions.map((question, index) => (
                                         <div key={index} className="flex items-center gap-2">
                                             <input
@@ -529,47 +572,46 @@ export default function SettingsPage() {
                                                 maxLength={ASSISTANT_SETTINGS_LIMITS.suggestedQuestion}
                                                 placeholder="e.g. What is your return policy?"
                                                 aria-label={`Suggested question ${index + 1}`}
-                                                className="min-w-0 flex-1 min-h-[44px] sm:min-h-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--border)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]"
+                                                className={`${FIELD_CONTROL_CLASS} min-w-0 flex-1 min-h-10 py-2`}
                                             />
-                                            <button
-                                                type="button"
+                                            <Button
+                                                size="sm"
+                                                variant="danger"
                                                 onClick={() => handleRemoveSuggestedQuestion(index)}
                                                 aria-label={`Remove suggested question ${index + 1}`}
-                                                className="shrink-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 rounded-[var(--radius-control)] border border-[var(--border)] px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[color-mix(in_srgb,var(--error)_25%,var(--border))] hover:bg-[var(--error-soft)] hover:text-[var(--error)] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--border)] dark:text-[var(--text-secondary)] dark:hover:border-[color-mix(in_srgb,var(--error)_40%,var(--border))] dark:hover:bg-[var(--error-soft)] dark:hover:text-[var(--error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--error)] focus-visible:ring-offset-2"
+                                                className="shrink-0"
                                             >
                                                 Remove
-                                            </button>
+                                            </Button>
                                         </div>
                                     ))}
-                                    <div>
-                                        <button
-                                            type="button"
+                                    <div className="pt-1">
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
                                             onClick={handleAddSuggestedQuestion}
                                             disabled={suggestedQuestions.length >= MAX_SUGGESTED_QUESTIONS}
-                                            className="rounded-[var(--radius-control)] border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-link)] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--border)] dark:text-[var(--text-secondary)] dark:hover:border-[var(--accent)] dark:hover:bg-[var(--accent-soft)] dark:hover:text-[var(--accent-link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
                                         >
                                             + Add question
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
                             )}
                         </div>
-                        <div className="sm:col-span-2 mt-1 border-t border-[var(--border)] pt-3 dark:border-[var(--border)]">
-                            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                Allowed Domains
-                            </h3>
-                            <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                Restrict this assistant to exact website hostnames, such as support.example.com.
-                                Subdomains are not automatically included. Leave the list empty to disable
-                                assistant-specific domain restrictions; global origin restrictions still apply.
+
+                        {/* Allowed Domains */}
+                        <div className="sm:col-span-2 border-t border-[var(--border)] pt-5">
+                            <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">Allowed domains</h3>
+                            <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
+                                Restrict this assistant to exact hostnames such as <code className="font-mono text-[var(--text-primary)]">support.example.com</code>. Leave empty to disable assistant-specific restrictions.
                             </p>
                             {!allowedDomainsAvailable ? (
-                                <p role="status" className="mt-2 text-[11px] text-[var(--warning)] dark:text-[var(--warning)]">
-                                    Not available yet — the database migration that adds allowed domains has not been applied.
+                                <p role="status" className="mt-2 text-xs text-[var(--warning)]">
+                                    Not available yet — apply the allowed domains migration first.
                                 </p>
                             ) : (
                                 <>
-                                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                                         <input
                                             id="new-allowed-domain"
                                             value={newAllowedDomain}
@@ -585,74 +627,64 @@ export default function SettingsPage() {
                                             }}
                                             placeholder="support.example.com"
                                             aria-describedby="allowed-domains-help"
-                                            className="min-w-0 flex-1 min-h-[44px] sm:min-h-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20 dark:border-[var(--border)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]"
+                                            className={`${FIELD_CONTROL_CLASS} min-w-0 flex-1 min-h-10 py-2 font-mono`}
                                         />
-                                        <button
-                                            type="button"
-                                            onClick={handleAddAllowedDomain}
-                                            className="min-h-[44px] sm:min-h-0 rounded-[var(--radius-control)] border border-[var(--border)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-link)] dark:border-[var(--border)] dark:text-[var(--text-secondary)] dark:hover:border-[var(--accent)] dark:hover:bg-[var(--accent-soft)] dark:hover:text-[var(--accent-link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
-                                        >
+                                        <Button size="sm" variant="secondary" onClick={handleAddAllowedDomain} className="min-h-10 shrink-0">
                                             + Add domain
-                                        </button>
+                                        </Button>
                                     </div>
-                                    <p id="allowed-domains-help" className="mt-1 text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                        Enter a hostname only — no scheme, path, port, credentials, wildcard, or suffix matching.
+                                    <p id="allowed-domains-help" className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+                                        Hostname only — no scheme, path, port, credentials, or wildcards.
                                     </p>
                                     {allowedDomains.length > 0 && (
-                                        <ul className="mt-2 flex flex-col gap-2">
+                                        <ul className="mt-3 flex flex-col gap-2">
                                             {allowedDomains.map((domain) => (
-                                                <li key={domain} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-primary)] dark:border-[var(--border)] dark:bg-[var(--surface-muted)]/70 dark:text-[var(--text-primary)]">
-                                                    <code className="min-w-0 break-all">{domain}</code>
-                                                    <button
-                                                        type="button"
+                                                <li key={domain} className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--background)] px-3.5 py-2 text-sm text-[var(--text-primary)]">
+                                                    <code className="min-w-0 break-all font-mono text-xs">{domain}</code>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
                                                         onClick={() => {
                                                             setAllowedDomains((current) => current.filter((item) => item !== domain));
                                                             setAllowedDomainsError("");
                                                         }}
                                                         aria-label={`Remove ${domain}`}
-                                                        className="shrink-0 rounded-[var(--radius-control)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--error-soft)] hover:text-[var(--error)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--error-soft)] dark:hover:text-[var(--error)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--error)] focus-visible:ring-offset-2"
+                                                        className="shrink-0 hover:bg-[var(--error-soft)] hover:text-[var(--error)]"
                                                     >
                                                         Remove
-                                                    </button>
+                                                    </Button>
                                                 </li>
                                             ))}
                                         </ul>
                                     )}
                                     {allowedDomainsError && (
-                                        <p role="alert" className="mt-2 text-xs text-[var(--error)] dark:text-[var(--error)]">
-                                            {allowedDomainsError}
-                                        </p>
+                                        <p role="alert" className="mt-2 text-xs font-medium text-[var(--error)]">{allowedDomainsError}</p>
                                     )}
                                 </>
                             )}
                         </div>
-                        <div className="flex min-h-9 items-center sm:col-span-2">
-                            {identityLoading && <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Loading assistant settings…</p>}
-                            {identityError && <p role="alert" aria-live="assertive" className="text-xs text-[var(--error)] dark:text-[var(--error)]">{identityError}</p>}
-                            {identitySuccess && <p role="status" aria-live="polite" className="text-xs text-[var(--success)] dark:text-[var(--success)]">{identitySuccess}</p>}
-                        </div>
-                        <div className="flex justify-end sm:col-span-2">
-                            <button type="submit" disabled={identityLoading || identitySaving} className="min-h-[44px] sm:min-h-0 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[var(--accent)] dark:hover:bg-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2">
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:col-span-2">
+                            <div className="min-h-5">
+                                {identityLoading && <p className="text-xs text-[var(--text-secondary)]">Loading assistant settings…</p>}
+                                {identityError && <p role="alert" aria-live="assertive" className="text-xs font-medium text-[var(--error)]">{identityError}</p>}
+                                {identitySuccess && <p role="status" aria-live="polite" className="text-xs font-medium text-[var(--success)]">{identitySuccess}</p>}
+                            </div>
+                            <Button type="submit" loading={identitySaving} disabled={identityLoading}>
                                 {identitySaving ? "Saving…" : "Save assistant settings"}
-                            </button>
+                            </Button>
                         </div>
                     </fieldset>
                 </form>
 
-                <section
-                    id="settings-domains"
-                    aria-labelledby="assistant-id-heading"
-                    className="mb-6 scroll-mt-4 border-b border-[var(--border)] pb-6"
-                >
+                {/* Assistant ID */}
+                <section id="settings-domains" aria-labelledby="assistant-id-heading" className={desk.settingsCard}>
                     <div className="mb-3">
-                        <h2
-                            id="assistant-id-heading"
-                            className="text-base font-semibold text-[var(--text-primary)]"
-                        >
+                        <h2 id="assistant-id-heading" className="text-lg font-semibold tracking-[-0.022em] text-[var(--text-primary)]">
                             Assistant ID
                         </h2>
                         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                            Use this ID later to connect your assistant to a website.
+                            Use this identifier to connect your assistant widget to any website.
                         </p>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -660,194 +692,223 @@ export default function SettingsPage() {
                             aria-label="Assistant ID"
                             readOnly
                             value={assistantId ?? ""}
-                            placeholder={identityLoading ? "Loading..." : ""}
-                            className="min-w-0 flex-1 min-h-[44px] sm:min-h-0 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-mono text-sm text-[var(--text-primary)] outline-none dark:border-[var(--border)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]"
+                            placeholder={identityLoading ? "Loading…" : ""}
+                            className={`${FIELD_CONTROL_CLASS} min-w-0 flex-1 bg-[var(--background)] font-mono text-xs sm:text-sm`}
                         />
-                        <button
-                            type="button"
-                            onClick={handleCopyAssistantId}
-                            disabled={!assistantId}
-                            className="min-h-[44px] sm:min-h-0 rounded-[var(--radius-control)] bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-[var(--background)]"
-                        >
-                            Copy
-                        </button>
+                        <Button variant="secondary" onClick={() => void handleCopyAssistantId()} disabled={!assistantId} className="shrink-0">
+                            {assistantIdCopyStatus === "Assistant ID copied." ? "Copied" : "Copy ID"}
+                        </Button>
                     </div>
                     {(assistantIdError || assistantIdCopyStatus) && (
-                        <p
-                            role={assistantIdError ? "alert" : "status"}
-                            className={`px-4 pb-4 text-xs ${
-                                assistantIdError
-                                    ? "text-[var(--warning)] dark:text-[var(--warning)]"
-                                    : "text-[var(--success)] dark:text-[var(--success)]"
-                            }`}
-                        >
+                        <p role={assistantIdError ? "alert" : "status"} className={`mt-2 text-xs font-medium ${assistantIdError ? "text-[var(--warning)]" : "text-[var(--success)]"}`}>
                             {assistantIdError || assistantIdCopyStatus}
                         </p>
                     )}
                 </section>
 
-                {/* ── Settings grid ─────────────────── */}
-                <div className="grid grid-cols-1 gap-6">
-                    {/* LEFT COLUMN */}
-                    <div className="flex flex-col gap-6">
-                        {/* 1. GENERAL */}
-                        <section id="settings-general" className="scroll-mt-4 border-b border-[var(--border)] pb-6">
-                            <div className="mb-4">
-                                <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                                    General
-                                </h2>
-                            </div>
-
-                            <div className="divide-y divide-[var(--border)] text-sm">
-                                {/* Theme */}
-                                <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-2.5">
-                                    <div>
-                                        <label className="font-medium text-[var(--text-primary)] dark:text-[var(--text-secondary)]">
-                                            Theme
-                                        </label>
-                                        <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                            Preferred appearance
-                                        </p>
-                                    </div>
-                                    <RadioGroup<Theme>
-                                        name="theme"
-                                        value={theme}
-                                        onChange={setTheme}
-                                        options={[
-                                            { value: "system", label: "System" },
-                                            { value: "light", label: "Light" },
-                                            { value: "dark", label: "Dark" },
-                                        ]}
-                                    />
-                                </div>
-
-                            </div>
-                        </section>
-
+                {/* General / Appearance */}
+                <section id="settings-general" className={desk.settingsCard} aria-labelledby="appearance-heading">
+                    <h2 id="appearance-heading" className="mb-4 text-lg font-semibold tracking-[-0.022em] text-[var(--text-primary)]">
+                        Appearance
+                    </h2>
+                    <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <p className="text-sm font-medium text-[var(--text-primary)]">Theme</p>
+                            <p className="text-xs text-[var(--text-secondary)]">Choose your preferred workspace appearance.</p>
+                        </div>
+                        <RadioGroup<Theme>
+                            name="theme"
+                            value={theme}
+                            onChange={setTheme}
+                            options={[
+                                { value: "system", label: "System" },
+                                { value: "light", label: "Light" },
+                                { value: "dark", label: "Dark" },
+                            ]}
+                        />
                     </div>
+                </section>
 
-                    {/* RIGHT COLUMN */}
-                    <div className="flex flex-col gap-6">
-                        {/* 3. AI PREFERENCES */}
-                        <section id="settings-ai" className="scroll-mt-4 border-b border-[var(--border)] pb-6">
-                            <div className="mb-4">
-                                <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                                    AI Preferences
-                                </h2>
+                {/* AI Preferences */}
+                <section id="settings-ai" className={desk.settingsCard} aria-labelledby="response-heading">
+                    <h2 id="response-heading" className="mb-4 text-lg font-semibold tracking-[-0.022em] text-[var(--text-primary)]">
+                        Response behavior
+                    </h2>
+                    <div className="divide-y divide-[var(--border)] border-t border-[var(--border)] text-sm">
+                        {!behaviorSettingsAvailable && (
+                            <p role="status" className="bg-[var(--warning-soft)] px-5 py-3 text-xs text-[var(--warning)]">
+                                Apply the assistant behavior migration before these settings can be saved.
+                            </p>
+                        )}
+                        <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                            <div>
+                                <p className="font-medium text-[var(--text-primary)]">Response tone</p>
+                                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Grounding and safety rules always take precedence.</p>
                             </div>
-
-                            <div className="divide-y divide-[var(--border)] text-sm">
-                                {!behaviorSettingsAvailable && <p role="status" className="px-4 py-3 text-xs text-[var(--warning)]">Apply the assistant behavior migration before these assistant-wide settings can be saved.</p>}
-                                <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-2.5">
-                                    <div>
-                                        <label className="font-medium text-[var(--text-primary)]">Response tone</label>
-                                        <p className="text-[11px] text-[var(--text-secondary)]">Choose how answers sound. Grounding and safety rules always take precedence.</p>
-                                    </div>
-                                    <RadioGroup<ResponseTone>
-                                        name="response-tone"
-                                        value={responseTone}
-                                        onChange={setResponseTone}
-                                        disabled={identityLoading || identitySaving || !behaviorSettingsAvailable}
-                                        options={[
-                                            { value: "professional", label: "Professional" },
-                                            { value: "friendly", label: "Friendly" },
-                                            { value: "concise", label: "Concise" },
-                                            { value: "empathetic", label: "Empathetic" },
-                                        ]}
-                                    />
-                                </div>
-                                <div className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,320px)] sm:items-start">
-                                    <div>
-                                        <label htmlFor="response-language" className="font-medium text-[var(--text-primary)]">Default response language</label>
-                                        <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Automatic follows the customer’s language. A chosen language changes wording only, not knowledge retrieval.</p>
-                                    </div>
-                                    <select id="response-language" value={responseLanguage} onChange={(event) => setResponseLanguage(event.target.value as ResponseLanguage)} disabled={identityLoading || identitySaving || !behaviorSettingsAvailable} className="min-h-11 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)] disabled:opacity-60">
-                                        <option value="auto">Automatic (match customer)</option><option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option><option value="hi">Hindi</option><option value="ja">Japanese</option><option value="zh">Chinese</option><option value="ar">Arabic</option>
-                                    </select>
-                                </div>
-                                <div className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,320px)] sm:items-start">
-                                    <div>
-                                        <label htmlFor="unknown-answer-behavior" className="font-medium text-[var(--text-primary)]">When the answer isn’t in your knowledge</label>
-                                        <p className="mt-1 text-[11px] text-[var(--text-secondary)]">The assistant will never fill gaps with unsupported business claims.</p>
-                                    </div>
-                                    <select id="unknown-answer-behavior" value={unknownAnswerBehavior} onChange={(event) => setUnknownAnswerBehavior(event.target.value as UnknownAnswerBehavior)} disabled={identityLoading || identitySaving || !behaviorSettingsAvailable} className="min-h-11 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)] disabled:opacity-60">
-                                        <option value="contact_support">Admit uncertainty and suggest support</option><option value="offer_handoff" disabled={!handoffEnabled}>Offer a support request</option><option value="custom_message">Use my fallback message</option>
-                                    </select>
-                                    {unknownAnswerBehavior === "custom_message" && <textarea aria-label="Unknown answer fallback message" value={unknownAnswerMessage} onChange={(event) => setUnknownAnswerMessage(event.target.value)} maxLength={500} rows={3} disabled={identityLoading || identitySaving || !behaviorSettingsAvailable} className="min-h-20 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)] sm:col-start-2" />}
-                                </div>
-                                <div className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,320px)] sm:items-start">
-                                    <div>
-                                        <label htmlFor="handoff-enabled" className="font-medium text-[var(--text-primary)]">Human support requests</label>
-                                        <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Visitors can submit a request to your team. This does not indicate that an agent is currently online.</p>
-                                    </div>
-                                    <div className="sm:col-start-2">
-                                        <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--text-primary)]"><input id="handoff-enabled" type="checkbox" checked={handoffEnabled} onChange={(event) => { const enabled = event.target.checked; setHandoffEnabled(enabled); if (!enabled && unknownAnswerBehavior === "offer_handoff") setUnknownAnswerBehavior("contact_support"); }} disabled={identityLoading || identitySaving || !behaviorSettingsAvailable} className="h-4 w-4 accent-[var(--accent)]" />Allow support requests</label>
-                                        {handoffEnabled && <textarea aria-label="Human handoff introduction" value={handoffIntro} onChange={(event) => setHandoffIntro(event.target.value)} maxLength={500} rows={2} disabled={identityLoading || identitySaving || !behaviorSettingsAvailable} className="mt-2 min-h-20 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)]" />}
-                                    </div>
-                                </div>
-                                <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-2.5">
-                                    <div>
-                                        <label className="font-medium text-[var(--text-primary)] dark:text-[var(--text-secondary)]">
-                                            Response length
-                                        </label>
-                                        <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                            Controls answer detail; knowledge grounding stays enabled.
-                                        </p>
-                                        {!responsePreferencesAvailable && <p role="status" className="mt-1 text-xs text-[var(--warning)] dark:text-[var(--warning)]">Apply the widget settings migration to save response preferences.</p>}
-                                    </div>
-                                    <RadioGroup<ResponseLength>
-                                        name="response-length"
-                                        value={responseLength}
-                                        onChange={setResponseLength}
-                                        disabled={identityLoading || identitySaving || !responsePreferencesAvailable}
-                                        options={[
-                                            { value: "short", label: "Short" },
-                                            { value: "balanced", label: "Balanced" },
-                                            { value: "detailed", label: "Detailed" },
-                                        ]}
-                                    />
-                                </div>
-
-                                <div className="px-4 py-3 text-sm">
-                                    <p className="font-medium text-[var(--text-primary)] dark:text-[var(--text-secondary)]">Knowledge grounding</p>
-                                    <p className="mt-1 text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Always enabled. Unsupported business-specific answers are declined.</p>
-                                </div>
+                            <RadioGroup<ResponseTone>
+                                name="response-tone"
+                                value={responseTone}
+                                onChange={setResponseTone}
+                                disabled={identityLoading || identitySaving || !behaviorSettingsAvailable}
+                                options={[
+                                    { value: "professional", label: "Professional" },
+                                    { value: "friendly", label: "Friendly" },
+                                    { value: "concise", label: "Concise" },
+                                    { value: "empathetic", label: "Empathetic" },
+                                ]}
+                            />
+                        </div>
+                        <div className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,300px)] sm:items-center">
+                            <div>
+                                <label htmlFor="response-language" className="font-medium text-[var(--text-primary)]">Default language</label>
+                                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Automatic follows the visitor&apos;s language.</p>
                             </div>
-                        </section>
-
-                        {/* 4. ACCOUNT */}
-                        <section id="settings-account" className="scroll-mt-4 border-b border-[var(--border)] pb-6">
-                            <div className="mb-4">
-                                <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                                    Account
-                                </h2>
+                            <select
+                                id="response-language"
+                                value={responseLanguage}
+                                onChange={(event) => setResponseLanguage(event.target.value as ResponseLanguage)}
+                                disabled={identityLoading || identitySaving || !behaviorSettingsAvailable}
+                                className={`${SELECT_CONTROL_CLASS} min-h-11 w-full`}
+                            >
+                                <option value="auto">Automatic (match customer)</option>
+                                <option value="en">English</option>
+                                <option value="es">Spanish</option>
+                                <option value="fr">French</option>
+                                <option value="de">German</option>
+                                <option value="pt">Portuguese</option>
+                                <option value="hi">Hindi</option>
+                                <option value="ja">Japanese</option>
+                                <option value="zh">Chinese</option>
+                                <option value="ar">Arabic</option>
+                            </select>
+                        </div>
+                        <div className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,300px)] sm:items-start">
+                            <div>
+                                <label htmlFor="unknown-answer-behavior" className="font-medium text-[var(--text-primary)]">When the answer isn&apos;t in your docs</label>
+                                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Unsupported business claims are never invented.</p>
                             </div>
-
-                            <div className="divide-y divide-[var(--border)] text-sm">
-                                <Link
-                                    href="/profile"
-                                    className="flex items-center justify-between px-4 py-2.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--background)] hover:text-[var(--text-primary)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--surface-muted)] dark:hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]"
+                            <div className="space-y-2">
+                                <select
+                                    id="unknown-answer-behavior"
+                                    value={unknownAnswerBehavior}
+                                    onChange={(event) => setUnknownAnswerBehavior(event.target.value as UnknownAnswerBehavior)}
+                                    disabled={identityLoading || identitySaving || !behaviorSettingsAvailable}
+                                    className={`${SELECT_CONTROL_CLASS} min-h-11 w-full`}
                                 >
-                                    <span className="flex items-center gap-2 font-medium">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                                            <circle cx="12" cy="7" r="4" />
-                                        </svg>
-                                        Profile Details
-                                    </span>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-[var(--text-muted)] dark:text-[var(--text-secondary)]">
-                                        <polyline points="9 18 15 12 9 6" />
-                                    </svg>
-                                </Link>
-
+                                    <option value="contact_support">Admit uncertainty and suggest support</option>
+                                    <option value="offer_handoff" disabled={!handoffEnabled}>Offer a support request</option>
+                                    <option value="custom_message">Use my fallback message</option>
+                                </select>
+                                {unknownAnswerBehavior === "custom_message" && (
+                                    <textarea
+                                        aria-label="Unknown answer fallback message"
+                                        value={unknownAnswerMessage}
+                                        onChange={(event) => setUnknownAnswerMessage(event.target.value)}
+                                        maxLength={500}
+                                        rows={3}
+                                        disabled={identityLoading || identitySaving || !behaviorSettingsAvailable}
+                                        className={`${FIELD_CONTROL_CLASS} min-h-20`}
+                                    />
+                                )}
                             </div>
-                        </section>
+                        </div>
+                        <div className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,300px)] sm:items-start">
+                            <div>
+                                <label htmlFor="handoff-enabled" className="font-medium text-[var(--text-primary)]">Human support requests</label>
+                                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Lets visitors leave inquiries that sync to your Support Inbox and webhook.</p>
+                            </div>
+                            <div className="space-y-2.5">
+                                <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm text-[var(--text-primary)]">
+                                    <input
+                                        id="handoff-enabled"
+                                        type="checkbox"
+                                        checked={handoffEnabled}
+                                        onChange={(event) => {
+                                            const enabled = event.target.checked;
+                                            setHandoffEnabled(enabled);
+                                            if (!enabled && unknownAnswerBehavior === "offer_handoff") setUnknownAnswerBehavior("contact_support");
+                                        }}
+                                        disabled={identityLoading || identitySaving || !behaviorSettingsAvailable}
+                                        className="sr-only peer"
+                                    />
+                                    <span
+                                        aria-hidden="true"
+                                        className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] transition-colors duration-150 peer-checked:border-[var(--accent)] peer-checked:bg-[var(--accent)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--focus)] peer-focus-visible:ring-offset-2 peer-disabled:opacity-60"
+                                    >
+                                        <span className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] ${handoffEnabled ? "translate-x-5" : "translate-x-1"}`} />
+                                    </span>
+                                    <span>Allow support requests</span>
+                                </label>
+                                {handoffEnabled && (
+                                    <textarea
+                                        aria-label="Human handoff introduction"
+                                        value={handoffIntro}
+                                        onChange={(event) => setHandoffIntro(event.target.value)}
+                                        maxLength={500}
+                                        rows={2}
+                                        disabled={identityLoading || identitySaving || !behaviorSettingsAvailable}
+                                        className={`${FIELD_CONTROL_CLASS} min-h-20`}
+                                    />
+                                )}
+                            </div>
+                        </div>
+                        <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                            <div>
+                                <p className="font-medium text-[var(--text-primary)]">Response length</p>
+                                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Controls answer detail; grounding stays enabled.</p>
+                                {!responsePreferencesAvailable && <p role="status" className="mt-1 text-xs text-[var(--warning)]">Apply the widget settings migration to save response preferences.</p>}
+                            </div>
+                            <RadioGroup<ResponseLength>
+                                name="response-length"
+                                value={responseLength}
+                                onChange={setResponseLength}
+                                disabled={identityLoading || identitySaving || !responsePreferencesAvailable}
+                                options={[
+                                    { value: "short", label: "Short" },
+                                    { value: "balanced", label: "Balanced" },
+                                    { value: "detailed", label: "Detailed" },
+                                ]}
+                            />
+                        </div>
+                        <div className="flex items-center justify-between gap-4 bg-[var(--background)]/45 px-5 py-3.5 text-sm">
+                            <div>
+                                <p className="font-medium text-[var(--text-primary)]">Knowledge grounding</p>
+                                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Always enforced — unsupported claims are declined.</p>
+                            </div>
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--success-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--success)]">
+                                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+                                Always on
+                            </span>
+                        </div>
                     </div>
-                </div>
+                </section>
 
-                {/* ── Notice Footer ────────────── */}
-                <div className="mt-8 border-t border-[var(--border)] pt-4 text-center text-xs text-[var(--text-secondary)]">
+                {/* Account */}
+                <section id="settings-account" className={desk.settingsCard} aria-labelledby="account-heading">
+                    <h2 id="account-heading" className="mb-3 text-lg font-semibold tracking-[-0.022em] text-[var(--text-primary)]">Account</h2>
+                    <div className="border-t border-[var(--border)]">
+                        <Link
+                            href="/profile"
+                            className="flex min-h-[48px] items-center justify-between px-5 py-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]"
+                        >
+                            <span className="flex items-center gap-2.5">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-[var(--text-secondary)]">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                </svg>
+                                Profile details
+                            </span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-[var(--text-muted)]">
+                                <polyline points="9 18 15 12 9 6" />
+                            </svg>
+                        </Link>
+                    </div>
+                </section>
+
+                <div className="border-t border-[var(--border)] pt-5 text-center text-xs text-[var(--text-muted)]">
                     Assistant identity and behavior settings sync to your account. Theme preference is stored in this browser.
+                </div>
+                </div>
                 </div>
             </div>
         </PageFrame>

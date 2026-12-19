@@ -10,6 +10,7 @@ import {
   getSafeDocumentProcessingError,
 } from "@/lib/document-processing";
 import { getFaqProcessingResult } from "@/lib/testing-playground";
+import { createSmartChunks } from "@/lib/chunking";
 
 export const runtime = "nodejs";
 
@@ -25,27 +26,10 @@ function logProcessingFailure(category: string) {
 }
 
 function createChunks(text: string) {
-  const chunks: string[] = [];
-
-  let start = 0;
-
-  while (start < text.length) {
-    const end = Math.min(start + CHUNK_SIZE, text.length);
-
-    const chunk = text.slice(start, end).trim();
-
-    if (chunk) {
-      chunks.push(chunk);
-    }
-
-    if (end >= text.length) {
-      break;
-    }
-
-    start = end - CHUNK_OVERLAP;
-  }
-
-  return chunks;
+  return createSmartChunks(text, {
+    chunkSize: CHUNK_SIZE,
+    overlap: CHUNK_OVERLAP,
+  });
 }
 
 PDFParse.setWorker(getPath());
@@ -170,7 +154,7 @@ export async function POST(request: Request) {
     }
 
     if (!text) {
-      throw new Error("No extractable text was found in this PDF.");
+      throw new Error("No extractable text was found in this document.");
     }
 
     const chunks = createChunks(text);

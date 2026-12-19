@@ -4,6 +4,7 @@ import {
   createHandoffTokenHash,
   normalizeEmail,
   normalizeOptionalText,
+  normalizePhone,
   parseTranscript,
   resolveHandoffLatestMessage,
 } from "@/lib/handoff";
@@ -90,6 +91,13 @@ export async function POST(request: Request) {
       : normalizeEmail(body.customer_email);
     if (body.customer_email !== undefined && body.customer_email !== null && !customerEmail) {
       return genericError(request);
+    }
+    const rawCustomerPhone = typeof body.customer_phone === "string" ? body.customer_phone.trim() : "";
+    const customerPhone = body.customer_phone === undefined || body.customer_phone === null || !rawCustomerPhone
+      ? null
+      : normalizePhone(body.customer_phone);
+    if (body.customer_phone !== undefined && body.customer_phone !== null && rawCustomerPhone && !customerPhone) {
+      return publicChatJson(request, { error: "Please enter a valid phone number or leave it blank." }, { status: 400 }, profile.allowed_domains);
     }
 
     if (
@@ -194,7 +202,7 @@ export async function POST(request: Request) {
 
     const transcript = parseTranscript(body.transcript);
     const latestMessage = resolveHandoffLatestMessage(body.latest_message, transcript, reason);
-    const { data: handoff, error: insertError } = await supabase
+    let { data: handoff, error: insertError } = await supabase
       .from("handoff_requests")
       .insert({
         assistant_id: assistantId,
@@ -202,6 +210,7 @@ export async function POST(request: Request) {
         conversation_id: conversationId,
         customer_name: customerName,
         customer_email: customerEmail,
+        ...(customerPhone ? { customer_phone: customerPhone } : {}),
         reason,
         latest_message: latestMessage,
         transcript,
@@ -209,6 +218,24 @@ export async function POST(request: Request) {
       })
       .select("id, status, created_at")
       .single();
+
+    if (isMissingSchemaFieldError(insertError)) {
+      ({ data: handoff, error: insertError } = await supabase
+        .from("handoff_requests")
+        .insert({
+          assistant_id: assistantId,
+          owner_user_id: profile.id,
+          conversation_id: conversationId,
+          customer_name: customerName,
+          customer_email: customerEmail,
+          reason,
+          latest_message: latestMessage,
+          transcript,
+          public_token_hash: access.hash,
+        })
+        .select("id, status, created_at")
+        .single());
+    }
 
     if (insertError) {
       if (idempotencySeed && insertError.code === "23505") {
@@ -306,6 +333,7 @@ export async function POST(request: Request) {
             assistant_id: assistantId,
             name: customerName || "Website visitor",
             email: customerEmail,
+            ...(customerPhone ? { phone: customerPhone } : {}),
             question: reason,
             webhook_delivery_status: "pending",
             webhook_attempts: 0,
@@ -321,16 +349,32 @@ export async function POST(request: Request) {
             .single();
 
           if (isMissingSchemaFieldError(insertError)) {
+            const trackingOnlyPayload: Record<string, unknown> = {
+              assistant_id: assistantId,
+              name: customerName || "Website visitor",
+              email: customerEmail,
+              question: reason,
+              webhook_delivery_status: "pending",
+              webhook_attempts: 0,
+            };
+            if (requestId) trackingOnlyPayload.request_id = requestId;
             ({ data: newLead, error: insertError } = await supabase
               .from("leads")
-              .insert({
-                assistant_id: assistantId,
-                name: customerName || "Website visitor",
-                email: customerEmail,
-                question: reason,
-              })
+              .insert(trackingOnlyPayload)
               .select("id")
               .single());
+            if (isMissingSchemaFieldError(insertError)) {
+              ({ data: newLead, error: insertError } = await supabase
+                .from("leads")
+                .insert({
+                  assistant_id: assistantId,
+                  name: customerName || "Website visitor",
+                  email: customerEmail,
+                  question: reason,
+                })
+                .select("id")
+                .single());
+            }
           }
 
           if (insertError?.code === "23505") {
@@ -391,6 +435,7 @@ export async function POST(request: Request) {
                 name: customerName || "Website visitor",
                 email: customerEmail,
                 question: reason,
+                ...(customerPhone ? { phone: customerPhone } : {}),
               }),
               webhookSecret,
             );

@@ -19,6 +19,14 @@ export async function proxy(request: NextRequest) {
         return NextResponse.redirect(new URL("/login", request.url), 303);
     }
 
+    // The landing page cites this exact bundled fixture. User documents still require a session.
+    if (
+        pathname === "/samples/alderwake-handbook.pdf" &&
+        (request.method === "GET" || request.method === "HEAD")
+    ) {
+        return response;
+    }
+
     // The public chat route validates its own POST body and authentication
     // does not apply. Keep the exception exact; all other paths still use the
     // existing session checks below.
@@ -27,6 +35,10 @@ export async function proxy(request: NextRequest) {
         normalizedPathname === "/widget-frame" ||
         normalizedPathname === "/api/auth/login" ||
         normalizedPathname === "/auth/callback" ||
+        normalizedPathname === "/robots.txt" ||
+        normalizedPathname === "/sitemap.xml" ||
+        normalizedPathname === "/opengraph-image" ||
+        (normalizedPathname === "/api/health" && (request.method === "GET" || request.method === "HEAD")) ||
         (normalizedPathname === "/api/leads" && (request.method === "POST" || request.method === "OPTIONS")) ||
         isPublicAssistantConfigRequest(request.method, normalizedPathname) ||
         isPublicInstallationVerificationRequest(request.method, normalizedPathname) ||

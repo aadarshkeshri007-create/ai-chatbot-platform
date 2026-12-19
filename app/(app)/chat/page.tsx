@@ -25,6 +25,7 @@ import ChatMessages from "@/components/chat/ChatMessage";
 import ChatInput from "@/components/chat/ChatInput";
 import OnboardingChecklist from "@/components/OnboardingChecklist";
 import FeedbackReviewPanel from "@/components/chat/FeedbackReviewPanel";
+import styles from "@/components/chat/conversation.module.css";
 import { getConversationLoadErrorMessage, normalizeOwnedTestConversations, UNAUTHENTICATED_CONVERSATION_MESSAGE } from "@/lib/conversation-load";
 import { getSafeChatFailureCode, getSafeChatFailureMessage } from "@/lib/chat-errors";
 import { finishChatRequest, tryStartChatRequest } from "@/lib/chat-request-guard";
@@ -47,6 +48,7 @@ type ChatSource = {
 export default function ChatPage() {
     const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(false);
+    const [restoringConversation, setRestoringConversation] = useState(false);
     const [chatError, setChatError] = useState<string | null>(null);
 
     const [conversationId, setConversationId] =
@@ -69,6 +71,7 @@ export default function ChatPage() {
 
     const messagesContainerRef =
         useRef<HTMLElement | null>(null);
+    const composerRef = useRef<HTMLTextAreaElement>(null);
 
     const shouldAutoScrollRef =
         useRef(true);
@@ -149,7 +152,7 @@ export default function ChatPage() {
         if (shouldAutoScrollRef.current) {
             scrollToBottom();
         }
-    }, [messages, scrollToBottom]);
+    }, [messages, loading, scrollToBottom]);
 
     useEffect(() => {
         const loadAssistantSettings = async () => {
@@ -284,6 +287,7 @@ export default function ChatPage() {
         if (conversationSelectionLoadingRef.current) {
             conversationSelectionVersionRef.current += 1;
             conversationSelectionLoadingRef.current = false;
+            setRestoringConversation(false);
             setLoading(false);
         }
 
@@ -311,22 +315,23 @@ export default function ChatPage() {
         ) => {
             const supabase = createClient();
 
-            const { error } =
+            const { data: deletedRows, error } =
                 await supabase
                     .from("conversations")
                     .delete()
                     .eq(
                         "id",
                         conversationIdToDelete,
-                    );
+                    )
+                    .select("id");
 
-            if (error) {
+            if (error || !deletedRows || deletedRows.length === 0) {
                 console.error(
                     "Error deleting conversation:",
                     error,
                 );
 
-                window.alert(
+                setChatError(
                     "Unable to delete the conversation. Please try again.",
                 );
 
@@ -379,6 +384,7 @@ export default function ChatPage() {
             pendingInitialSelectionRef.current = null;
             const requestVersion = ++conversationSelectionVersionRef.current;
             conversationSelectionLoadingRef.current = true;
+            setRestoringConversation(true);
             setRequestedConversationId(selectedConversationId);
             syncConversationUrl(selectedConversationId);
             setConversationId(
@@ -449,6 +455,7 @@ export default function ChatPage() {
             } finally {
                 if (requestVersion === conversationSelectionVersionRef.current) {
                     conversationSelectionLoadingRef.current = false;
+                    setRestoringConversation(false);
                     setLoading(false);
                 }
             }
@@ -522,6 +529,7 @@ export default function ChatPage() {
     const handleSuggestionClick =
         (text: string) => {
             setMessage(text);
+            composerRef.current?.focus();
         };
 
     const submitAnswerFeedback = async (
@@ -760,6 +768,8 @@ export default function ChatPage() {
                     pendingContent += payload.text;
                     if (updateFrame === null) updateFrame = requestAnimationFrame(flushPendingContent);
                 } else if (eventName === "complete") {
+                    if (updateFrame !== null) { cancelAnimationFrame(updateFrame); updateFrame = null; }
+                    flushPendingContent();
                     streamComplete = true;
                     const completedSources = Array.isArray(payload.sources) ? payload.sources as ChatSource[] : [];
                     if (typeof payload.userMessageId === "string" && typeof payload.assistantMessageId === "string") {
@@ -836,27 +846,46 @@ export default function ChatPage() {
         }
     };
 
+    const waitingForSavedConversation = Boolean(requestedConversationId)
+        && requestedConversationId !== conversationId
+        && !conversationLoadError
+        && (initialSelectionType === "wait" || initialSelectionType === "restore");
+    const showConversationSkeleton = restoringConversation || waitingForSavedConversation;
+
     return (
         <>
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2 sm:px-6">
-                <div className="flex min-w-0 items-baseline gap-2">
-                    <h1 className="truncate text-sm font-semibold tracking-tight text-[var(--text-primary)]">Test your assistant</h1>
-                    <p className="hidden truncate text-xs text-[var(--text-secondary)] sm:block">Private workspace for testing grounded answers.</p>
-                    <span title="Test sessions are kept separate from visitor conversations." className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"><span className="hidden sm:inline">Private test</span><span className="sm:hidden">Private</span></span>
+            <header className={styles.chatHeader}>
+                <div>
+                    <div className={styles.headerTitle}>
+                        <h1>
+                            Test your assistant
+                        </h1>
+                        <span
+                            title="Test sessions are kept separate from visitor conversations."
+                            className={styles.privateBadge}
+                        >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <rect x="5" y="10" width="14" height="11" rx="2" />
+                                <path d="M8 10V7a4 4 0 1 1 8 0v3" />
+                            </svg>
+                            <span>Private test</span>
+                        </span>
+                    </div>
+                    <p className={styles.headerDescription}>Check answers against your documents before visitors use your assistant.</p>
                 </div>
                 <FeedbackReviewPanel />
-            </div>
-            <OnboardingChecklist />
+            </header>
             {conversationLoadError && (
-                <div role="alert" className="shrink-0 border-b border-[color-mix(in_srgb,var(--warning)_35%,var(--border))] bg-[var(--warning-soft)] px-4 py-3 text-sm text-[var(--warning)] sm:px-6">
+                <div role="alert" className={styles.loadNotice}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <p>{conversationLoadError}</p>
-                        <button type="button" onClick={() => void loadConversations()} disabled={conversationListLoading} className="rounded-md border border-current px-3 py-1.5 font-medium disabled:cursor-not-allowed disabled:opacity-60">
+                        <button type="button" onClick={() => void loadConversations()} disabled={conversationListLoading} className="cursor-pointer rounded-md border border-current px-3 py-1.5 font-medium transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60">
                             {conversationListLoading ? "Retrying…" : "Retry"}
                         </button>
                     </div>
                 </div>
             )}
+            <OnboardingChecklist />
             <ChatMessages
                 messages={messages}
                 messagesContainerRef={
@@ -873,13 +902,14 @@ export default function ChatPage() {
                 welcomeMessage={welcomeMessage}
                 suggestions={suggestedQuestions}
                 assistantSettingsLoading={assistantSettingsLoading}
+                restoring={showConversationSkeleton}
                 onFeedback={submitAnswerFeedback}
             />
 
             {(chatError || initialSelection.type === "unavailable") && (
                 <p
                     role="alert"
-                    className="shrink-0 border-t border-[color-mix(in_srgb,var(--error)_30%,var(--border))] bg-[var(--error-soft)] px-3 py-2 text-sm text-[var(--error)]"
+                    className={styles.chatNotice}
                 >
                     {chatError || "This conversation is unavailable. Choose one from your saved conversations."}
                 </p>
@@ -892,6 +922,8 @@ export default function ChatPage() {
                     handleSendMessage
                 }
                 loading={loading}
+                disabled={showConversationSkeleton}
+                inputRef={composerRef}
             />
         </>
     );

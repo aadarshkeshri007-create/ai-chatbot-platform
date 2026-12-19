@@ -6,9 +6,18 @@ test("lead input is trimmed and rejects missing, malformed, or oversized values"
   assert.deepEqual(parseLeadInput({ name: " Ada ", email: " ada@example.com ", question: " Help? " }), {
     name: "Ada", email: "ada@example.com", question: "Help?",
   });
+  assert.deepEqual(parseLeadInput({ name: " Ada ", email: " ada@example.com ", phone: " +91  98765-43210 ", question: " Help? " }), {
+    name: "Ada", email: "ada@example.com", question: "Help?", phone: "+91 98765-43210",
+  });
+  assert.deepEqual(parseLeadInput({ name: "Ada", email: "ada@example.com", phone: "   ", question: "Help?" }), {
+    name: "Ada", email: "ada@example.com", question: "Help?",
+  });
   for (const input of [
     {}, { name: " ", email: "ada@example.com", question: "Help" },
     { name: "Ada", email: "invalid", question: "Help" },
+    { name: "Ada", email: "ada@example.com", phone: "abc-not-a-phone", question: "Help" },
+    { name: "Ada", email: "ada@example.com", phone: "12345", question: "Help" },
+    { name: "Ada", email: "ada@example.com", phone: "1".repeat(33), question: "Help" },
     { name: "Ada", email: "ada@example.com", question: " " },
     { name: "a".repeat(121), email: "ada@example.com", question: "Help" },
     { name: "Ada", email: "ada@example.com", question: "q".repeat(5001) },

@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PageFrame from "@/components/PageFrame";
 import PageHeader from "@/components/PageHeader";
+import desk from "@/components/workspace/operations.module.css";
+import Button from "@/components/Button";
+import { FIELD_CONTROL_CLASS, StatusBadge } from "@/components/Field";
 import { createClient } from "@/lib/supabase/client";
 import { normalizeOrigin } from "@/lib/public-chat-origin";
 import {
@@ -35,6 +38,7 @@ export default function InstallWidgetPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [previewLoaded, setPreviewLoaded] = useState(false);
 
   const refreshChecks = useCallback(async () => {
     setChecksLoading(true);
@@ -173,94 +177,225 @@ export default function InstallWidgetPage() {
     }
   };
 
-  const previewUrl = assistantId ? `/widget-preview?assistant_id=${encodeURIComponent(assistantId)}` : "about:blank";
+  const previewUrl = assistantId ? `/widget-preview?assistant_id=${encodeURIComponent(assistantId)}` : null;
 
   return (
     <PageFrame>
       <div className="mx-auto w-full max-w-[1440px]">
-        <PageHeader eyebrow="Go live" title="Install widget" description="Add the SupportAI chat to your site and confirm it loads from the right domain." />
-        {loading ? <p className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Loading assistant details…</p> : (
-          <div className="grid items-start gap-9 xl:grid-cols-[minmax(0,1.25fr)_minmax(350px,.75fr)]">
-            <div className="min-w-0 space-y-8">
-              <section className="border-b border-[var(--border)] pb-7">
-                <p className="workspace-kicker">1 · Add the widget</p>
-                <h2 className="mt-2 text-lg font-semibold tracking-tight text-[var(--text-primary)]">Your embed snippet</h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">This snippet uses your Assistant ID and loads the widget from this SupportAI deployment.</p>
-                {verifiedOrigin && <p className="mt-2 text-xs font-medium text-emerald-800 dark:text-[var(--success)]">Last verified widget load: {verifiedOrigin}</p>}
-                <pre className="code-surface mt-4 overflow-x-auto rounded-[var(--radius-control)] border border-[var(--nav-border)] p-4 text-xs leading-6"><code>{snippet || "Assistant ID unavailable"}</code></pre>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => void copySnippet()} disabled={!snippet} className="min-h-11 rounded-[var(--radius-control)] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 disabled:opacity-50">{copied ? "Copied" : "Copy snippet"}</button>
-                  <Link href="/settings" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">Customize the widget</Link>
+        <PageHeader
+          title="Install widget"
+          description="Preview the chat widget, copy the embed code, and confirm it loads on your site."
+        />
+        {loading ? (
+          <div className="grid items-start gap-9 xl:grid-cols-[minmax(0,1.25fr)_minmax(350px,0.75fr)]" role="status" aria-label="Loading installation details">
+            <div className="space-y-6">
+              <div className="skeleton h-40 w-full rounded-[var(--radius-panel)]" />
+              <div className="skeleton h-36 w-full rounded-[var(--radius-panel)]" />
+            </div>
+            <div className="skeleton h-[560px] w-full rounded-[var(--radius-panel)]" />
+          </div>
+        ) : (
+          <div className="grid items-start gap-9 xl:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)]">
+            <div className="min-w-0 space-y-6">
+              <section id="embed" aria-labelledby="embed-heading" className={desk.settingsCard}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 id="embed-heading" className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">Add the embed code</h2>
+                  </div>
+                  {verifiedOrigin && (
+                    <StatusBadge tone="success" dot>Site verified</StatusBadge>
+                  )}
                 </div>
-                {error && <p role="alert" className="mt-3 text-sm text-[var(--error)] dark:text-[var(--error)]">{error}</p>}
-                {message && <p role="status" aria-live="polite" className="mt-3 text-sm text-[var(--text-primary)] dark:text-[var(--text-primary)]">{message}</p>}
+                <p className="mt-1.5 text-sm leading-6 text-[var(--text-secondary)]">
+                  This snippet connects your website to your assistant. Choose the pages where visitors should see the widget.
+                </p>
+
+                <div className="mt-4 overflow-hidden rounded-[var(--radius-control)] border border-[var(--nav-border)]">
+                  <div className="flex items-center justify-between border-b border-[var(--nav-border)] bg-[var(--nav-background)] px-4 py-2">
+                    <span className="font-mono text-xs text-[var(--nav-text-secondary)]">HTML</span>
+                    <button
+                      type="button"
+                      onClick={() => void copySnippet()}
+                      disabled={!snippet}
+                      className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium text-[var(--nav-accent)] transition-colors hover:bg-[var(--nav-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--nav-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {copied ? (
+                        <>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M20 6 9 17l-5-5" />
+                          </svg>
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="9" y="9" width="13" height="13" rx="2" />
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                          </svg>
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <pre className="code-surface overflow-x-auto p-4 text-xs leading-6 scrollbar-thin">
+                    <code>{snippet || "Assistant ID unavailable"}</code>
+                  </pre>
+                </div>
+
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Paste right before the closing <code className="font-mono text-[var(--text-secondary)]">&lt;/body&gt;</code> tag on your site.
+                  </p>
+                  <Link
+                    href="/settings"
+                    className="inline-flex min-h-9 shrink-0 items-center rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-[var(--shadow-control)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                  >
+                    Customize widget
+                  </Link>
+                </div>
+                {verifiedOrigin && (
+                  <p className="mt-2 break-all text-xs text-[var(--text-secondary)]">Most recently verified: {verifiedOrigin}</p>
+                )}
+                {error && <p role="alert" className="mt-3 text-sm font-medium text-[var(--error)]">{error}</p>}
+                {message && <p role="status" aria-live="polite" className="mt-3 text-sm text-[var(--text-primary)]">{message}</p>}
               </section>
 
-              <section className="border-b border-[var(--border)] pb-7">
-                <p className="workspace-kicker">2 · Verify</p>
-                <h2 className="mt-2 text-lg font-semibold tracking-tight text-[var(--text-primary)]">Confirm the installation</h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Enter the exact website origin, create a short-lived challenge, copy the temporary snippet, then publish or reload the website. The widget confirms itself after its script and assistant configuration load from that origin.</p>
-                <label htmlFor="install-origin" className="mt-4 block text-sm font-medium text-[var(--text-primary)] dark:text-[var(--text-primary)]">Website origin</label>
-                <input id="install-origin" value={websiteOrigin} onChange={(event) => {
-                  const nextOrigin = event.target.value;
-                  if (nextOrigin !== websiteOrigin) {
-                    setChallengeId("");
-                    setChallengeToken("");
-                  }
-                  setWebsiteOrigin(nextOrigin);
-                }} placeholder="https://support.example.com" className="control-surface mt-1.5 min-h-11 w-full rounded-[var(--radius-control)] border px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" />
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => void startVerification()} disabled={working || !assistantId} className="min-h-11 rounded-[var(--radius-control)] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 disabled:opacity-50">{working ? "Working…" : "Create verification check"}</button>
-                  <button type="button" onClick={() => void checkVerification()} disabled={working} className="min-h-11 rounded-[var(--radius-control)] border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">Refresh status</button>
+              <section id="verify" aria-labelledby="verify-heading" className={desk.settingsCard}>
+                <h2 id="verify-heading" className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">Verify on your website</h2>
+                <p className="mt-1.5 max-w-[60ch] text-sm leading-6 text-[var(--text-secondary)]">
+                  Enter your site’s origin and create a verification check. Add the temporary snippet and reload that page to confirm the widget loads.
+                </p>
+
+                <label htmlFor="install-origin" className="mt-4 block text-[13px] font-medium text-[var(--text-primary)]">
+                  Website origin
+                </label>
+                <input
+                  id="install-origin"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="url"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={websiteOrigin}
+                  onChange={(event) => {
+                    const nextOrigin = event.target.value;
+                    if (nextOrigin !== websiteOrigin) {
+                      setChallengeId("");
+                      setChallengeToken("");
+                    }
+                    setWebsiteOrigin(nextOrigin);
+                  }}
+                  placeholder="https://support.example.com"
+                  className={`${FIELD_CONTROL_CLASS} mt-1.5 min-h-11 font-mono`}
+                />
+                <div className="mt-3.5 flex flex-wrap gap-2.5">
+                  <Button variant="primary" loading={working} disabled={!assistantId} onClick={() => void startVerification()}>
+                    {working ? "Working…" : "Create verification check"}
+                  </Button>
+                  <Button variant="secondary" disabled={working} onClick={() => void checkVerification()}>
+                    Refresh status
+                  </Button>
                 </div>
-                {checksLoading && <p role="status" className="mt-3 text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Loading installation checks…</p>}
+
+                {checksLoading && (
+                  <p role="status" className="mt-4 text-sm text-[var(--text-secondary)]">Loading installation checks…</p>
+                )}
                 {checksError && (
-                  <div role="alert" className="mt-3 rounded-lg border border-[color-mix(in_srgb,var(--error)_25%,var(--border))] bg-[var(--error-soft)] p-3 text-sm text-[var(--error)] dark:border-[color-mix(in_srgb,var(--error)_35%,var(--border))] dark:bg-[var(--error-soft)] dark:text-red-200">
+                  <div role="alert" className="mt-4 rounded-[var(--radius-control)] border border-[color-mix(in_srgb,var(--error)_28%,var(--border))] bg-[var(--error-soft)] p-3.5 text-sm text-[var(--error)]">
                     <p>{checksError}</p>
-                    <button type="button" onClick={() => void refreshChecks()} disabled={checksLoading} className="mt-2 min-h-10 rounded-md border border-[color-mix(in_srgb,var(--error)_45%,var(--border))] px-3 py-1.5 font-medium hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-60 dark:border-red-800 dark:hover:bg-red-950">Retry</button>
+                    <Button size="sm" variant="danger" className="mt-2.5" disabled={checksLoading} onClick={() => void refreshChecks()}>
+                      Retry
+                    </Button>
                   </div>
                 )}
-                {!checksLoading && !checksError && checks.length === 0 && <p className="mt-3 text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">No installation checks yet.</p>}
+                {!checksLoading && !checksError && checks.length === 0 && (
+                  <p className="mt-4 text-sm text-[var(--text-muted)]">No installation checks recorded yet.</p>
+                )}
                 {!checksLoading && checks.length > 0 && (
-                  <ul className="mt-3 space-y-2" aria-label="Recent installation checks">
+                  <ul className="mt-4 divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)]" aria-label="Recent installation checks">
                     {checks.map((check) => (
-                      <li key={check.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm dark:border-[var(--border)]">
-                        <span className="break-all text-[var(--text-primary)] dark:text-[var(--text-primary)]">{check.expected_origin}</span>
-                        <span className="text-xs capitalize text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">{check.status} · {new Date(check.created_at).toLocaleString()}</span>
+                      <li key={check.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
+                        <span className="break-all font-mono text-xs text-[var(--text-primary)]">{check.expected_origin}</span>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge tone={check.status === "verified" ? "success" : check.status === "expired" ? "error" : "brass"}>
+                            {check.status}
+                          </StatusBadge>
+                          <time className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                            {new Date(check.created_at).toLocaleString()}
+                          </time>
+                        </div>
                       </li>
                     ))}
                   </ul>
                 )}
-                <p className="mt-3 text-xs leading-5 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Verification confirms a successful widget configuration load at one point in time. It cannot guarantee the site keeps the snippet installed or that future AI requests will succeed. The one-use token expires after 10 minutes.</p>
+                <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
+                  Verification confirms a successful configuration load at one point in time. One-use tokens expire after 10 minutes.
+                </p>
               </section>
 
-              <section>
-                <p className="workspace-kicker">3 · Publish</p>
-                <h2 className="mt-2 text-lg font-semibold tracking-tight text-[var(--text-primary)]">Add the snippet to your site</h2>
-                <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm leading-6 text-[var(--text-primary)] dark:text-[var(--text-primary)]">
-                  <li><strong>HTML:</strong> paste the snippet before the closing <code>&lt;/body&gt;</code> tag on each page where support should appear.</li>
-                  <li><strong>WordPress:</strong> use a trusted site-wide custom-code or footer-script facility, or a Custom HTML block on one page. Avoid placing the JavaScript in a rich-text paragraph.</li>
-                  <li><strong>Shopify:</strong> add it through the theme’s supported custom code area near the end of the storefront body, then preview and publish the theme.</li>
-                  <li><strong>Wix:</strong> add it through the site’s custom-code integration and choose body-end placement and the intended pages, then publish.</li>
-                  <li><strong>Webflow:</strong> add it to the site or page footer custom code, publish the site, then inspect the published domain rather than only Designer preview.</li>
+              <section aria-labelledby="publish-heading" className={desk.settingsCard}>
+                <h2 id="publish-heading" className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">Where to paste the code</h2>
+                <ol className="mt-4 divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] text-sm">
+                  <li className="grid gap-1 px-4 py-3 sm:grid-cols-[110px_minmax(0,1fr)] sm:items-baseline sm:gap-3">
+                    <span className="font-mono text-xs font-medium text-[var(--accent-link)]">HTML</span>
+                    <span className="leading-6 text-[var(--text-secondary)]">Paste the snippet before the closing <code className="font-mono text-xs text-[var(--text-primary)]">&lt;/body&gt;</code> tag on each page where support should appear.</span>
+                  </li>
+                  <li className="grid gap-1 px-4 py-3 sm:grid-cols-[110px_minmax(0,1fr)] sm:items-baseline sm:gap-3">
+                    <span className="font-mono text-xs font-medium text-[var(--accent-link)]">WordPress</span>
+                    <span className="leading-6 text-[var(--text-secondary)]">Use a trusted site-wide footer-script facility or a Custom HTML block. Avoid rich-text paragraphs.</span>
+                  </li>
+                  <li className="grid gap-1 px-4 py-3 sm:grid-cols-[110px_minmax(0,1fr)] sm:items-baseline sm:gap-3">
+                    <span className="font-mono text-xs font-medium text-[var(--accent-link)]">Shopify</span>
+                    <span className="leading-6 text-[var(--text-secondary)]">Add it through the theme&apos;s custom code area near the end of the body, then preview and publish.</span>
+                  </li>
+                  <li className="grid gap-1 px-4 py-3 sm:grid-cols-[110px_minmax(0,1fr)] sm:items-baseline sm:gap-3">
+                    <span className="font-mono text-xs font-medium text-[var(--accent-link)]">Wix</span>
+                    <span className="leading-6 text-[var(--text-secondary)]">Add it through custom code with body-end placement on the intended pages, then publish.</span>
+                  </li>
+                  <li className="grid gap-1 px-4 py-3 sm:grid-cols-[110px_minmax(0,1fr)] sm:items-baseline sm:gap-3">
+                    <span className="font-mono text-xs font-medium text-[var(--accent-link)]">Webflow</span>
+                    <span className="leading-6 text-[var(--text-secondary)]">Add it to footer custom code, publish, and inspect the live domain rather than Designer preview.</span>
+                  </li>
                 </ol>
-                <h3 className="mt-5 text-sm font-semibold text-[var(--text-primary)] dark:text-[var(--text-primary)]">Troubleshooting</h3>
-                <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-6 text-[var(--text-primary)] dark:text-[var(--text-primary)]">
-                  <li>For a 403, add the exact origin (scheme and port included) to the deployment’s <code>PUBLIC_CHAT_ALLOWED_ORIGINS</code>, and add its hostname to Settings → Allowed Domains when that list is restricted.</li>
-                  <li>Publish the site after adding the code. Check the browser Network panel for <code>/widget.js</code>, <code>/api/public/assistant-config</code>, and the verification request.</li>
-                  <li>Cross-origin browser requests are subject to CORS. A blocked or missing configuration request cannot be treated as verified. Do not use wildcard origins.</li>
+                <h3 className="mt-6 text-sm font-semibold text-[var(--text-primary)]">Troubleshooting</h3>
+                <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-6 text-[var(--text-secondary)]">
+                  <li>For a 403, add the exact origin (scheme and port) to <code className="font-mono text-xs text-[var(--text-primary)]">PUBLIC_CHAT_ALLOWED_ORIGINS</code>, and add its hostname in Settings → Allowed Domains.</li>
+                  <li>Check the browser Network tab for <code className="font-mono text-xs text-[var(--text-primary)]">/widget.js</code>, <code className="font-mono text-xs text-[var(--text-primary)]">/api/public/assistant-config</code>, and the verification request.</li>
+                  <li>Cross-origin requests require valid CORS headers — avoid wildcard origins.</li>
                 </ul>
               </section>
             </div>
 
-            <section className="workspace-surface h-fit p-4 xl:sticky xl:top-6">
-              <div className="mb-3">
-                <h2 className="text-base font-semibold text-[var(--text-primary)] dark:text-[var(--text-primary)]">Live widget preview</h2>
-                <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">This loads the deployed widget code. The preview uses this app’s origin, so assistant domain restrictions may prevent chat requests unless that origin is allowed.</p>
+            <section className={`${desk.settingsCard} h-fit xl:sticky xl:top-0`} aria-labelledby="widget-preview-heading">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 id="widget-preview-heading" className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">Widget preview</h2>
+                  <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">
+                    Open the launcher to see what your visitors will see.
+                  </p>
+                </div>
+                {previewUrl && (
+                  <StatusBadge tone={previewLoaded ? "success" : "neutral"} dot>
+                    {previewLoaded ? "Preview loaded" : "Loading preview…"}
+                  </StatusBadge>
+                )}
               </div>
-              <div className="overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--background)] p-2">
-                <iframe title="Live SupportAI widget preview" src={previewUrl} className="h-[560px] w-full rounded-md border border-[var(--border)] bg-[var(--surface)]" />
+              <div className="overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--panel-soft,var(--surface-muted))]">
+                {previewUrl ? (
+                  <iframe
+                    title="Live SupportAI widget preview"
+                    src={previewUrl}
+                    onLoad={() => setPreviewLoaded(true)}
+                    className="block h-[520px] w-full bg-[var(--background)]"
+                  />
+                ) : (
+                  <div className="p-5">
+                    <p className="text-sm leading-6 text-[var(--text-secondary)]">Your assistant ID is unavailable. Check your assistant settings, then return here to preview the widget.</p>
+                    <Link href="/settings#settings-domains" className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-[var(--accent-link)] hover:underline">Open assistant settings</Link>
+                  </div>
+                )}
               </div>
+              {previewUrl && <p className="mt-3 text-xs leading-5 text-[var(--text-secondary)]">The preview runs on this site. Your assistant’s domain rules may apply to test messages.</p>}
             </section>
           </div>
         )}

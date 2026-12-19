@@ -13,6 +13,7 @@ import {
 type MessageContentProps = {
   content: string;
   isUser?: boolean;
+  normalize?: boolean;
 };
 
 function CopyButton({ text }: { text: string }) {
@@ -32,7 +33,7 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={handleCopy}
-      className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface)]/10 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+      className="flex min-h-9 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--nav-text-secondary)] transition-colors hover:bg-[var(--nav-hover)] hover:text-[var(--nav-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--nav-accent)]"
       aria-label={copied ? "Copied" : "Copy code"}
     >
       {copied ? (
@@ -58,19 +59,20 @@ function CopyButton({ text }: { text: string }) {
 export default function MessageContent({
   content,
   isUser = false,
+  normalize = !isUser,
 }: MessageContentProps) {
   // Text color classes conditional on user vs assistant context and dark mode
-  const textClass = isUser ? "text-white/90" : "text-[var(--text-primary)] dark:text-[var(--text-primary)]";
-  const headingClass = isUser ? "text-white" : "text-[var(--text-primary)] dark:text-[var(--text-primary)]";
+  const textClass = isUser ? "text-white/90" : "text-[var(--text-primary)]";
+  const headingClass = isUser ? "text-white" : "text-[var(--text-primary)]";
   const linkClass = isUser
-    ? "text-white underline decoration-white/40"
-    : "text-[var(--accent-link)] underline decoration-teal-300/50 hover:text-[var(--accent-link)] dark:text-[var(--accent-link)] dark:decoration-teal-500/30 dark:hover:text-teal-300";
+    ? "text-white underline decoration-white/40 hover:decoration-white"
+    : "text-[var(--accent-link)] underline decoration-[color-mix(in_srgb,var(--accent-link)_45%,transparent)] hover:decoration-[var(--accent-link)]";
   const inlineCodeClass = isUser
-    ? "rounded bg-[var(--surface)]/15 px-1.5 py-0.5 font-mono text-[13px] text-white"
-    : "rounded bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[13px] text-[var(--text-primary)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-primary)]";
+    ? "rounded bg-white/15 px-1.5 py-0.5 font-mono text-[13px] text-white"
+    : "rounded bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[13px] text-[var(--text-primary)]";
   const blockquoteClass = isUser
     ? "my-3 border-l-[3px] border-white/30 pl-3 italic text-white/80"
-    : "my-3 border-l-[3px] border-[var(--border)] pl-3 italic text-[var(--text-secondary)] dark:border-[var(--border)] dark:text-[var(--text-secondary)]";
+    : "my-3 border-l-[3px] border-[var(--border-strong)] pl-3 italic text-[var(--text-secondary)]";
 
   return (
     <ReactMarkdown
@@ -125,11 +127,11 @@ export default function MessageContent({
         ),
 
         hr: () => (
-          <hr className={`my-4 ${isUser ? "border-white/20" : "border-[var(--border)] dark:border-[var(--border)]"}`} />
+          <hr className={`my-4 ${isUser ? "border-white/20" : "border-[var(--border)]"}`} />
         ),
 
         table: ({ children }) => (
-          <div className="my-3 max-w-full overflow-x-auto scrollbar-thin rounded-lg border border-[var(--border)] dark:border-[var(--border)]">
+          <div className="my-3 max-w-full overflow-x-auto scrollbar-thin rounded-lg border border-[var(--border)]">
             <table className="w-full min-w-full border-collapse text-sm">
               {children}
             </table>
@@ -137,19 +139,19 @@ export default function MessageContent({
         ),
 
         thead: ({ children }) => (
-          <thead className="bg-[var(--background)] dark:bg-[var(--surface-muted)]/60">
+          <thead className="bg-[var(--surface-muted)]">
             {children}
           </thead>
         ),
 
         th: ({ children }) => (
-          <th className="border-b border-[var(--border)] px-3 py-2 text-left text-xs font-semibold text-[var(--text-secondary)] dark:border-[var(--border)] dark:text-[var(--text-secondary)]">
+          <th className="border-b border-[var(--border)] px-3 py-2 text-left text-xs font-semibold text-[var(--text-secondary)]">
             {children}
           </th>
         ),
 
         td: ({ children }) => (
-          <td className="border-b border-[var(--border)] px-3 py-2 text-sm dark:border-[var(--border)] dark:text-[var(--text-secondary)]">
+          <td className="border-b border-[var(--border)] px-3 py-2 text-sm text-[var(--text-secondary)]">
             {children}
           </td>
         ),
@@ -164,7 +166,7 @@ export default function MessageContent({
           const safeHref = sanitizeMarkdownUrl(href);
           if (!safeHref) {
             return (
-              <span className="underline decoration-slate-400/50 break-words [overflow-wrap:anywhere]">
+              <span className="underline decoration-[var(--border-strong)] break-words [overflow-wrap:anywhere]">
                 {children}
               </span>
             );
@@ -187,10 +189,10 @@ export default function MessageContent({
           if (match) {
             const codeString = String(children).replace(/\n$/, "");
             return (
-              <div className="my-3 max-w-full overflow-hidden rounded-lg border border-[var(--border)]/50 first:mt-0">
+              <div className="my-3 max-w-full overflow-hidden rounded-lg border border-[var(--nav-border)] first:mt-0">
                 {/* Code header */}
-                <div className="flex items-center justify-between bg-[#1e1e2e] px-3 py-1.5">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-secondary)]">
+                <div className="flex items-center justify-between bg-[var(--nav-background)] px-3 py-1.5">
+                  <span className="font-mono text-xs font-medium lowercase text-[var(--nav-text-secondary)]">
                     {match[1]}
                   </span>
                   <CopyButton text={codeString} />
@@ -206,7 +208,7 @@ export default function MessageContent({
                       padding: "0.875rem 1rem",
                       fontSize: "0.8125rem",
                       lineHeight: "1.6",
-                      background: "#282a36",
+                      background: "var(--nav-background)",
                     }}
                   >
                     {codeString}
@@ -224,7 +226,7 @@ export default function MessageContent({
         },
       }}
     >
-      {isUser ? content : normalizeAssistantMarkdown(content)}
+      {normalize ? normalizeAssistantMarkdown(content) : content}
     </ReactMarkdown>
   );
 }

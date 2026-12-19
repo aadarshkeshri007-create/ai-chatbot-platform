@@ -1,4 +1,4 @@
-export const DEFAULT_BRAND_COLOR = "#236b5b";
+export const DEFAULT_BRAND_COLOR = "#2451b8";
 
 export function normalizeBrandColor(value: unknown): string | null {
   if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) return null;

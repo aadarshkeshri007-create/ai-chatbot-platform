@@ -73,11 +73,12 @@ export default function AppShell({
                 onToggleCollapsed={toggleCollapsed}
             />
 
-            <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--background)] transition-all duration-300">
+            <main inert={sidebarOpen} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--background)]">
                 <ChatHeader
                     onToggleSidebar={
                         toggleSidebar
                     }
+                    sidebarOpen={sidebarOpen}
                 />
                 {children}
             </main>

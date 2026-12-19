@@ -2,12 +2,14 @@ export type LeadInput = {
   name: string;
   email: string;
   question: string;
+  phone?: string;
 };
 
 export type LeadWebhookPayload = {
   name: string;
   email: string;
   question: string;
+  phone?: string;
   timestamp: string;
 };
 
@@ -23,6 +25,24 @@ export type LeadWebhookFailure = {
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_ALLOWED_PATTERN = /^[+]?[0-9()\s.-]+$/;
+
+export function normalizePhoneNumber(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim().replace(/\s+/g, " ");
+  if (!trimmed) return undefined;
+  if (trimmed.length > 32 || !PHONE_ALLOWED_PATTERN.test(trimmed)) return undefined;
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) return undefined;
+  return trimmed;
+}
+
+export function isValidOptionalPhoneInput(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== "string") return false;
+  if (!value.trim()) return true;
+  return normalizePhoneNumber(value) !== undefined;
+}
 
 export function parseLeadInput(value: unknown): LeadInput | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
@@ -30,21 +50,27 @@ export function parseLeadInput(value: unknown): LeadInput | null {
   if (typeof input.name !== "string" || typeof input.email !== "string" || typeof input.question !== "string") {
     return null;
   }
+  if (!isValidOptionalPhoneInput(input.phone)) {
+    return null;
+  }
 
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   const question = input.question.trim();
+  const phone = normalizePhoneNumber(input.phone);
   if (!name || name.length > 120 || !EMAIL_PATTERN.test(email) || email.length > 254 || !question || question.length > 5000) {
     return null;
   }
-  return { name, email, question };
+  return phone ? { name, email, question, phone } : { name, email, question };
 }
 
 export function createLeadWebhookPayload(lead: LeadInput, now = new Date()): LeadWebhookPayload {
+  const normalizedPhone = normalizePhoneNumber(lead.phone);
   return {
     name: lead.name,
     email: lead.email.toLowerCase(),
     question: lead.question,
+    ...(normalizedPhone ? { phone: normalizedPhone } : {}),
     timestamp: now.toISOString(),
   };
 }

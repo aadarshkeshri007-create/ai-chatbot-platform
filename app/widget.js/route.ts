@@ -1,5 +1,6 @@
 import { INSTALLATION_VERIFY_PATH, isVerificationConfigReady } from "@/lib/widget-installation";
 import { loadVisitorSessionToken, saveVisitorSessionToken } from "@/lib/widget-session-storage";
+import { DEFAULT_BRAND_COLOR } from "@/lib/brand-color";
 
 const widgetScript = `(() => {
   const isVerificationConfigReady = (${isVerificationConfigReady.toString()});
@@ -61,38 +62,55 @@ const widgetScript = `(() => {
       .launcher {
         position: fixed; right: 22px; bottom: 22px; z-index: 2147483647;
         width: 58px; height: 58px; border: 0; border-radius: 50%;
-        background: var(--brand-color, #236b5b); color: var(--brand-text-color, #fff); cursor: pointer;
-        box-shadow: 0 10px 28px rgba(15, 23, 42, .22);
+        background:
+          linear-gradient(155deg, color-mix(in srgb, var(--brand-color, ${DEFAULT_BRAND_COLOR}) 88%, #ffffff 12%) 0%, var(--brand-color, ${DEFAULT_BRAND_COLOR}) 58%, color-mix(in srgb, var(--brand-color, ${DEFAULT_BRAND_COLOR}) 84%, #090d16 16%) 100%);
+        color: var(--brand-text-color, #fff); cursor: pointer;
+        box-shadow:
+          0 12px 30px -6px color-mix(in srgb, var(--brand-color, ${DEFAULT_BRAND_COLOR}) 42%, rgba(12, 16, 26, .35)),
+          0 2px 6px rgba(12, 16, 26, .16),
+          inset 0 1px 0 rgba(255, 255, 255, .24);
         display: flex; align-items: center; justify-content: center;
-        transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease;
+        transition:
+          transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
         -webkit-tap-highlight-color: transparent;
       }
       .launcher:hover {
-        transform: scale(1.05);
-        box-shadow: 0 14px 34px rgba(15, 23, 42, .28);
+        transform: translateY(-2px) scale(1.04);
+        box-shadow:
+          0 16px 36px -6px color-mix(in srgb, var(--brand-color, ${DEFAULT_BRAND_COLOR}) 48%, rgba(12, 16, 26, .4)),
+          0 4px 10px rgba(12, 16, 26, .18),
+          inset 0 1px 0 rgba(255, 255, 255, .3);
       }
-      .launcher:active { transform: scale(0.96); }
-      .launcher:focus-visible { outline: 3px solid #92d0b2; outline-offset: 3px; }
-      .launcher .icon-chat, .launcher .icon-close {
-        width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2;
+      .launcher:active { transform: translateY(0) scale(0.95); }
+      .launcher:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand-color, ${DEFAULT_BRAND_COLOR}) 65%, #8cb2ff); outline-offset: 3px; }
+      .launcher svg {
+        position: absolute;
+        width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.95;
         stroke-linecap: round; stroke-linejoin: round;
-        transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease;
+        transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
       }
-      .launcher[aria-expanded="false"] .icon-close { display: none; }
-      .launcher[aria-expanded="true"] .icon-chat { display: none; }
+      .launcher[aria-expanded="false"] .icon-chat { opacity: 1; transform: scale(1) rotate(0deg); }
+      .launcher[aria-expanded="false"] .icon-close { opacity: 0; transform: scale(0.55) rotate(-65deg); }
+      .launcher[aria-expanded="true"] .icon-chat { opacity: 0; transform: scale(0.55) rotate(65deg); }
+      .launcher[aria-expanded="true"] .icon-close { opacity: 1; transform: scale(1) rotate(0deg); }
       .frame {
         position: fixed; right: 22px; bottom: 92px; z-index: 2147483647;
-        width: min(400px, calc(100vw - 28px)); height: min(620px, calc(100vh - 120px));
-        border: 0; border-radius: 18px; background: white;
-        box-shadow: 0 20px 60px -10px rgba(15, 23, 42, .24), 0 0 0 1px rgba(15, 23, 42, .06);
+        width: min(404px, calc(100vw - 28px)); height: min(640px, calc(100vh - 116px));
+        border: 0; border-radius: 20px; background: #0c0e13; color-scheme: normal;
+        box-shadow:
+          0 28px 68px -14px rgba(12, 14, 19, .34),
+          0 8px 22px -6px rgba(12, 14, 19, .14),
+          0 0 0 1px rgba(18, 21, 28, .08);
         transform-origin: bottom right;
         opacity: 0;
         visibility: hidden;
         pointer-events: none;
-        transform: scale(0.92) translateY(12px);
-        transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1),
-                    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
-                    visibility 240ms;
+        transform: scale(0.94) translateY(14px);
+        transition:
+          opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+          transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+          visibility 260ms;
       }
       .frame.is-open {
         opacity: 1;
@@ -100,8 +118,11 @@ const widgetScript = `(() => {
         pointer-events: auto;
         transform: scale(1) translateY(0);
       }
+      @media (prefers-color-scheme: light) {
+        .frame { background: #f6f7f9; }
+      }
       @media (max-width: 480px) {
-        .launcher { right: 16px; bottom: 16px; width: 52px; height: 52px; }
+        .launcher { right: 16px; bottom: 16px; width: 54px; height: 54px; }
         .frame {
           inset: 0;
           width: 100%;
@@ -116,17 +137,19 @@ const widgetScript = `(() => {
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .launcher, .frame {
+        .launcher, .launcher svg, .frame {
           transition: none !important;
           transform: none !important;
         }
+        .launcher[aria-expanded="false"] .icon-close { opacity: 0; }
+        .launcher[aria-expanded="true"] .icon-chat { opacity: 0; }
       }
     </style>
     <button class="launcher" type="button" aria-label="Open support chat" aria-expanded="false" aria-haspopup="dialog">
       <svg class="icon-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
       <svg class="icon-close" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
-    <iframe class="frame" title="Support chat" allow="clipboard-write" aria-modal="true" role="dialog"></iframe>
+    <iframe class="frame" title="Support chat" allow="clipboard-write; microphone" aria-modal="true" role="dialog"></iframe>
   \`;
 
   const launcher = root.querySelector(".launcher");
@@ -134,9 +157,9 @@ const widgetScript = `(() => {
   if (!(launcher instanceof HTMLButtonElement) || !(frame instanceof HTMLIFrameElement)) return;
 
   let brand = {
-    color: "#236b5b",
+    color: "${DEFAULT_BRAND_COLOR}",
     textColor: "#ffffff",
-    linkColor: "#236b5b",
+    linkColor: "${DEFAULT_BRAND_COLOR}",
   };
   let frameReady = false;
   let handoffConfig = {
@@ -299,6 +322,9 @@ const widgetScript = `(() => {
                   request_id: data.requestId,
                   customer_name: data.customerName,
                   customer_email: data.customerEmail,
+                  ...(typeof data.customerPhone === "string" && data.customerPhone.trim()
+                    ? { customer_phone: data.customerPhone.trim().slice(0, 32) }
+                    : {}),
                   reason: data.reason,
                   ...(typeof data.latestMessage === "string" && data.latestMessage.trim()
                     ? { latest_message: data.latestMessage.trim() }
@@ -315,6 +341,9 @@ const widgetScript = `(() => {
                     ...(typeof data.requestId === "string" && data.requestId ? { request_id: data.requestId } : {}),
                     name: data.name.trim(),
                     email: data.email.trim(),
+                    ...(typeof data.phone === "string" && data.phone.trim()
+                      ? { phone: data.phone.trim().slice(0, 32) }
+                      : {}),
                     question: data.question.trim(),
                   })
               : undefined,

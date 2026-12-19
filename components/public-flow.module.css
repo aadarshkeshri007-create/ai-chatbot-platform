@@ -1,0 +1,241 @@
+.auth, .publicPage {
+  background: var(--background);
+  color: var(--text-primary);
+  width: 100%;
+  min-width: 0;
+  min-height: 100svh;
+  padding-inline: clamp(1.25rem, 4.3vw, 4.1rem);
+}
+
+.auth {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: clamp(1rem, 3.3vw, 3rem);
+}
+
+.topbar {
+  min-height: 5.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  color: var(--text-primary);
+  font-size: 1.02rem;
+  font-weight: 690;
+  letter-spacing: -.027em;
+  width: fit-content;
+  min-height: 2.75rem;
+  border-radius: var(--radius-control);
+}
+
+.wordmark span {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: .6rem;
+  background: var(--nav-background);
+  color: var(--nav-text-primary);
+}
+
+.authGrid {
+  flex: 1;
+  min-height: min(42rem, calc(100svh - 8.25rem));
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+  gap: clamp(2rem, 5vw, 6rem);
+  max-width: 91rem;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.formPane {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding-block: clamp(1rem, 4.5vh, 4rem);
+}
+
+.formBody {
+  width: min(100%, 25rem);
+  min-width: 0;
+}
+
+.formBody h1, .contentTitle, .pageDisplay {
+  font-family: var(--font-display, Georgia, serif);
+  font-weight: 530;
+  color: var(--text-primary);
+  font-size: clamp(2.25rem, 4.2vw, 3.6rem);
+  line-height: 1;
+  letter-spacing: -.032em;
+  text-wrap: balance;
+}
+
+.formBody :is(input, button[type="submit"]) { min-height: 3rem; }
+.formBody input { background: var(--surface); }
+.formBody :is(form, footer) a { text-underline-offset: .2em; }
+
+.fieldNote {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  min-height: 33rem;
+  padding: clamp(2.5rem, 5.25vw, 6rem);
+  border-radius: 1rem;
+  background: var(--nav-background);
+  color: var(--nav-text-primary);
+}
+
+.noteContent { width: min(100%, 35rem); margin-inline: auto; }
+
+.noteTitle {
+  max-width: 13ch;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(2.1rem, 4.75vw, 4.55rem);
+  line-height: .99;
+  font-weight: 500;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+
+.evidence {
+  margin: clamp(1.6rem, 4vh, 3.25rem) 0 0;
+  border-radius: .85rem;
+  background: var(--nav-active);
+}
+
+.evidenceBody, .evidenceSource { padding: clamp(1rem, 2.5vw, 1.6rem); }
+
+.question {
+  margin-bottom: .55rem;
+  color: var(--nav-text-secondary);
+  font-size: .84rem;
+  font-weight: 540;
+}
+
+.evidence blockquote { margin: 0; line-height: 1.45; font-size: clamp(1.02rem, 1.5vw, 1.2rem); font-weight: 510; }
+
+.evidenceSource {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  border-top: 1px solid var(--nav-border);
+  color: var(--nav-accent);
+}
+
+.evidenceSource svg, .recoveryTip svg { flex: none; }
+.evidenceSource span { display: grid; gap: .15rem; font-size: .84rem; }
+.evidenceSource small { color: var(--nav-text-secondary); font-size: .82rem; }
+.recoveryTip { display: flex; align-items: start; gap: .85rem; margin-top: 2rem; }
+.recoveryTip svg { color: var(--nav-accent); }
+.recoveryTip p { margin-top: .4rem; color: var(--nav-text-secondary); line-height: 1.6; max-width: 34ch; }
+
+.publicPage { padding-bottom: 6.25rem; }
+.publicPage .topbar { width: min(100%, 80rem); margin-inline: auto; }
+
+.centerContent {
+  min-height: min(36rem, 68svh);
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  max-width: 41rem;
+  width: 100%;
+  margin-inline: auto;
+  padding-block: 3.5rem;
+}
+
+.pageDisplay { font-size: clamp(3.25rem, 8.3vw, 6rem); }
+.contentTitle { margin-top: 1rem; }
+.publicText { margin-top: 1rem; line-height: 1.6; color: var(--text-secondary); font-size: 1.05rem; max-width: 40ch; }
+.centerContent .publicText { margin-bottom: 1.75rem; }
+.pageIndex { margin-bottom: .7rem; font-variant-numeric: tabular-nums; color: var(--text-secondary); font-size: .86rem; }
+
+.actionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: white;
+  font-size: .92rem;
+  font-weight: 630;
+}
+
+.actionLink:hover { background: var(--accent-hover); }
+
+.previewLayout {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+  padding-top: clamp(2rem, 7vh, 5rem);
+}
+
+.previewSurface {
+  position: relative;
+  max-width: 44rem;
+  padding: clamp(1.25rem, 4.6vw, 4rem);
+  border-radius: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.previewBack, .previewError {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  color: var(--accent-link);
+  font-size: .875rem;
+  font-weight: 630;
+  text-underline-offset: .2em;
+}
+
+.previewBack:hover { text-decoration: underline; }
+.previewError { margin-top: 1.4rem; display: flex; min-height: auto; color: var(--error); }
+
+.previewStatus {
+  min-height: 2.5rem;
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin-top: 1.4rem;
+  padding: .5rem .75rem;
+  border-radius: .55rem;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+
+.previewStatus > span {
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--success);
+}
+.previewStatus[data-loading="true"] > span { background: var(--brass); }
+
+@media (max-width: 58rem) {
+  .authGrid { grid-template-columns: 1fr; min-height: 0; }
+  .fieldNote { display: none; }
+  .formPane { place-items: start center; padding-block: clamp(1.75rem, 5vh, 4rem); }
+  .topbar { min-height: 4.2rem; }
+  .previewLayout { padding-top: clamp(1rem, 5vh, 3rem); }
+}
+
+@media (max-width: 34rem) {
+  .previewPage { padding-inline: 1rem; padding-bottom: 5rem; }
+  .previewPage .topbar { min-height: 3.6rem; }
+  .previewPage .previewLayout { padding-top: .75rem; }
+  .previewSurface { padding: 1rem; border-radius: .85rem; }
+  .previewPage .contentTitle { font-size: 2rem; }
+  .previewPage .publicText { font-size: .94rem; }
+}

@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import PageFrame from "@/components/PageFrame";
 import PageHeader from "@/components/PageHeader";
+import desk from "@/components/workspace/operations.module.css";
+import Button from "@/components/Button";
+import Input from "@/components/Input";
 import { getProfileName, normalizeProfileName, PROFILE_NAME_MAX_LENGTH } from "@/lib/profile-name";
 
 type UserInfo = {
@@ -13,6 +15,41 @@ type UserInfo = {
     createdAt: string;
     fullName: string;
 };
+
+function PasswordVisibilityButton({
+    visible,
+    onToggle,
+    fieldLabel,
+}: {
+    visible: boolean;
+    onToggle: () => void;
+    fieldLabel: string;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onToggle}
+            onPointerDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => e.preventDefault()}
+            aria-label={visible ? `Hide ${fieldLabel}` : `Show ${fieldLabel}`}
+            aria-pressed={visible}
+            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+        >
+            {visible ? (
+                <svg className="pointer-events-none h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+            ) : (
+                <svg className="pointer-events-none h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                </svg>
+            )}
+        </button>
+    );
+}
 
 export default function ProfilePage() {
     const router = useRouter();
@@ -23,6 +60,9 @@ export default function ProfilePage() {
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
+    const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+    const [showNewPassword, setShowNewPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [passwordSaving, setPasswordSaving] = useState(false);
     const [passwordFeedback, setPasswordFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
     const [fullName, setFullName] = useState("");
@@ -148,6 +188,9 @@ export default function ProfilePage() {
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
+            setShowCurrentPassword(false);
+            setShowNewPassword(false);
+            setShowConfirmPassword(false);
             setPasswordFeedback({ kind: "success", message: "Your password has been changed." });
         } catch {
             setPasswordFeedback({ kind: "error", message: "Unable to change your password right now. Please try again." });
@@ -178,195 +221,200 @@ export default function ProfilePage() {
 
     if (loading) {
         return (
-            <div className="flex flex-1 items-center justify-center bg-[var(--background)]">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border)] border-t-teal-600 dark:border-[var(--border)] dark:border-t-teal-400" />
-            </div>
+            <PageFrame>
+                <div className="mx-auto max-w-2xl space-y-6" role="status" aria-label="Loading profile">
+                    <div className="skeleton h-12 w-52 rounded-md" />
+                    <div className="flex items-center gap-4">
+                        <div className="skeleton h-16 w-16 rounded-[var(--radius-panel)]" />
+                        <div className="space-y-2">
+                            <div className="skeleton h-5 w-36 rounded" />
+                            <div className="skeleton h-4 w-52 rounded" />
+                        </div>
+                    </div>
+                    <div className="skeleton h-28 w-full rounded-[var(--radius-panel)]" />
+                </div>
+            </PageFrame>
         );
     }
 
     return (
         <PageFrame>
-            <div className="mx-auto max-w-2xl">
-                {/* ── Page heading ─────────────────── */}
+            <div className="mx-auto max-w-6xl">
                 <PageHeader
-                    eyebrow="Account"
                     title="Profile"
-                    description="Manage the name shown on your account and your sign-in options."
+                    description="Update your name, change your password, or sign out of this browser."
                 />
 
-                {/* ── Profile card ─────────────────── */}
-                <section className="border-b border-[var(--border)] pb-7">
-                    <div className="flex items-center gap-4 sm:gap-5">
-                        {/* Avatar */}
-                        <div
-                            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] sm:h-16 sm:w-16"
-                            aria-hidden="true"
-                        >
-                            <span className="text-xl font-bold text-[var(--accent)]">
-                                {user ? getInitials(user.email) : "U"}
-                            </span>
-                        </div>
-
-                        {/* Info */}
-                        <div className="min-w-0 flex-1">
-                            <h2 className="text-lg font-semibold text-[var(--text-primary)] truncate dark:text-[var(--text-primary)]">
-                                {user?.fullName ?? "User"}
-                            </h2>
-                            <p className="mt-0.5 text-sm text-[var(--text-secondary)] truncate dark:text-[var(--text-secondary)]">
-                                {user?.email ?? "No email available"}
-                            </p>
-
+                <div className="grid items-start gap-5 xl:grid-cols-[minmax(15rem,.75fr)_minmax(0,1.25fr)]">
+                <section className={desk.identityPlate} aria-labelledby="profile-name">
+                    <div className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-4">
+                            <div
+                                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--accent)] text-white"
+                                aria-hidden="true"
+                            >
+                                <span className="text-xl font-semibold">
+                                    {user ? getInitials(user.email) : "U"}
+                                </span>
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <h2 id="profile-name" className="break-words text-xl font-semibold tracking-[-0.024em] text-[var(--text-primary)]">
+                                    {user?.fullName ?? "User"}
+                                </h2>
+                            </div>
                         </div>
                     </div>
-                </section>
-
-                {/* ── Account details ──────────────── */}
-                <section className="mt-8">
-                    <div className="mb-3">
-                        <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                            Account information
-                        </h3>
-                    </div>
-
-                    <dl className="border-y border-[var(--border)] divide-y divide-[var(--border)]">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-5 py-3 sm:px-6 sm:py-3.5 gap-0.5 sm:gap-4">
-                            <dt className="text-xs sm:text-sm text-[var(--text-secondary)] shrink-0 dark:text-[var(--text-secondary)]">Email</dt>
-                            <dd className="text-sm font-medium text-[var(--text-primary)] truncate max-w-full dark:text-[var(--text-primary)]">
-                                {user?.email ?? "—"}
+                    <dl className="mt-5 divide-y divide-[var(--border)] border-y border-[var(--border)]">
+                        <div className="flex flex-col gap-0.5 py-3">
+                            <dt className="text-xs font-medium text-[var(--text-secondary)]">Sign-in email</dt>
+                            <dd className="break-words text-sm font-medium text-[var(--text-primary)]">
+                                {user?.email ?? "Unavailable"}
                             </dd>
                         </div>
-
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-5 py-3 sm:px-6 sm:py-3.5 gap-0.5 sm:gap-4">
-                            <dt className="text-xs sm:text-sm text-[var(--text-secondary)] shrink-0 dark:text-[var(--text-secondary)]">
-                                Member since
-                            </dt>
-                            <dd className="text-sm font-medium text-[var(--text-primary)] dark:text-[var(--text-primary)]">
-                                {user?.createdAt
-                                    ? formatDate(user.createdAt)
-                                    : "—"}
+                        <div className="flex flex-col gap-0.5 py-3">
+                            <dt className="text-xs font-medium text-[var(--text-secondary)]">Member since</dt>
+                            <dd className="text-sm font-medium tabular-nums text-[var(--text-primary)]">
+                                {user?.createdAt ? formatDate(user.createdAt) : "Unavailable"}
                             </dd>
                         </div>
                     </dl>
                 </section>
 
-                <section className="mt-8 border-b border-[var(--border)] pb-7">
+                <div className="min-w-0 space-y-5">
+                <section className={desk.settingsCard} aria-labelledby="profile-details-heading">
                     <div className="mb-4">
-                        <h3 className="text-base font-semibold text-[var(--text-primary)]">Profile details</h3>
+                        <h2 id="profile-details-heading" className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">Personal details</h2>
                         <p className="mt-1 text-sm text-[var(--text-secondary)]">Your name appears on your account. Email is read-only here.</p>
                     </div>
                     <form onSubmit={handleSaveProfileName} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                        <label htmlFor="profile-full-name" className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm font-medium text-[var(--text-primary)]">
-                            Full name
-                            <input id="profile-full-name" value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={PROFILE_NAME_MAX_LENGTH} autoComplete="name" required className="min-h-11 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text-primary)] outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20" />
-                        </label>
-                        <button type="submit" disabled={nameSaving} className="min-h-11 shrink-0 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-95 disabled:cursor-wait disabled:opacity-60">
+                        <div className="min-w-0 flex-1">
+                            <Input
+                                label="Full name"
+                                id="profile-full-name"
+                                value={fullName}
+                                onChange={(event) => setFullName(event.target.value)}
+                                maxLength={PROFILE_NAME_MAX_LENGTH}
+                                autoComplete="name"
+                                required
+                            />
+                        </div>
+                        <Button type="submit" loading={nameSaving} className="shrink-0">
                             {nameSaving ? "Saving…" : "Save name"}
-                        </button>
-                        {nameFeedback && <p role={nameFeedback.kind === "error" ? "alert" : "status"} className={`text-sm sm:basis-full ${nameFeedback.kind === "error" ? "text-[var(--error)]" : "text-[var(--success)]"}`}>{nameFeedback.message}</p>}
+                        </Button>
                     </form>
+                    {nameFeedback && (
+                        <p role={nameFeedback.kind === "error" ? "alert" : "status"} className={`mt-2.5 text-sm animate-reveal ${nameFeedback.kind === "error" ? "text-[var(--error)]" : "text-[var(--success)]"}`}>
+                            {nameFeedback.message}
+                        </p>
+                    )}
                 </section>
 
-                <section className="mt-8 border-b border-[var(--border)] pb-7">
+                <section className={desk.settingsCard} aria-labelledby="change-password-heading">
                     <div className="mb-4">
-                        <h3 className="text-base font-semibold text-[var(--text-primary)]">Change Password</h3>
+                        <h2 id="change-password-heading" className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">Change password</h2>
                         <p className="mt-1 text-sm text-[var(--text-secondary)]">Confirm your current password before choosing a new one.</p>
                     </div>
                     <form method="post" onSubmit={handleChangePassword} className="grid gap-4 sm:grid-cols-2">
-                        <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-primary)] sm:col-span-2">
-                            Current password
-                            <input type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="min-h-11 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text-primary)] outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20" />
-                        </label>
-                        <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-primary)]">
-                            New password
-                            <input type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="min-h-11 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text-primary)] outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20" />
-                        </label>
-                        <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--text-primary)]">
-                            Confirm new password
-                            <input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="min-h-11 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-base text-[var(--text-primary)] outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20" />
-                        </label>
-                        {passwordFeedback && <p role={passwordFeedback.kind === "error" ? "alert" : "status"} className={`text-sm sm:col-span-2 ${passwordFeedback.kind === "error" ? "text-[var(--error)] dark:text-[var(--error)]" : "text-[var(--success)] dark:text-[var(--success)]"}`}>{passwordFeedback.message}</p>}
                         <div className="sm:col-span-2">
-                            <button type="submit" disabled={passwordSaving} className="min-h-11 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-95 disabled:cursor-wait disabled:opacity-60">
+                            <Input
+                                label="Current password"
+                                id="current-password"
+                                type={showCurrentPassword ? "text" : "password"}
+                                autoComplete="current-password"
+                                required
+                                value={currentPassword}
+                                onChange={(event) => setCurrentPassword(event.target.value)}
+                                rightSlot={
+                                    <PasswordVisibilityButton
+                                        visible={showCurrentPassword}
+                                        onToggle={() => setShowCurrentPassword((prev) => !prev)}
+                                        fieldLabel="current password"
+                                    />
+                                }
+                            />
+                        </div>
+                        <Input
+                            label="New password"
+                            id="profile-new-password"
+                            type={showNewPassword ? "text" : "password"}
+                            autoComplete="new-password"
+                            minLength={8}
+                            required
+                            value={newPassword}
+                            onChange={(event) => setNewPassword(event.target.value)}
+                            rightSlot={
+                                <PasswordVisibilityButton
+                                    visible={showNewPassword}
+                                    onToggle={() => setShowNewPassword((prev) => !prev)}
+                                    fieldLabel="new password"
+                                />
+                            }
+                        />
+                        <Input
+                            label="Confirm new password"
+                            id="profile-confirm-password"
+                            type={showConfirmPassword ? "text" : "password"}
+                            autoComplete="new-password"
+                            minLength={8}
+                            required
+                            value={confirmPassword}
+                            onChange={(event) => setConfirmPassword(event.target.value)}
+                            rightSlot={
+                                <PasswordVisibilityButton
+                                    visible={showConfirmPassword}
+                                    onToggle={() => setShowConfirmPassword((prev) => !prev)}
+                                    fieldLabel="confirm new password"
+                                />
+                            }
+                        />
+                        {passwordFeedback && (
+                            <p role={passwordFeedback.kind === "error" ? "alert" : "status"} className={`text-sm sm:col-span-2 animate-reveal ${passwordFeedback.kind === "error" ? "text-[var(--error)]" : "text-[var(--success)]"}`}>
+                                {passwordFeedback.message}
+                            </p>
+                        )}
+                        <div className="sm:col-span-2">
+                            <Button type="submit" loading={passwordSaving}>
                                 {passwordSaving ? "Updating…" : "Update password"}
-                            </button>
+                            </Button>
                         </div>
                     </form>
                 </section>
 
-                {/* ── Quick links ──────────────────── */}
-                <section className="mt-8">
-                    <div className="mb-3">
-                        <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                            Quick Links
-                        </h3>
-                    </div>
-
-                    <div className="border-y border-[var(--border)] divide-y divide-[var(--border)]">
-                        <Link
-                            href="/settings"
-                            className="flex min-h-[44px] items-center justify-between px-5 py-3 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--background)] hover:text-[var(--text-primary)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--surface-muted)] dark:hover:text-[var(--text-primary)] sm:px-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]"
+                <section className={desk.settingsCard} aria-labelledby="profile-session-heading">
+                    <h2 id="profile-session-heading" className="mb-3 text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">Session</h2>
+                    <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                            <p className="text-sm font-medium text-[var(--text-primary)]">Sign out of this browser</p>
+                            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                                Ends your active session on this device. You can sign back in anytime.
+                            </p>
+                            {logoutError && (
+                                <p role="alert" aria-live="assertive" className="mt-2 text-xs font-medium text-[var(--error)]">
+                                    {logoutError}
+                                </p>
+                            )}
+                        </div>
+                        <Button
+                            variant="danger"
+                            size="sm"
+                            loading={loggingOut}
+                            onClick={() => void handleLogout()}
+                            className="shrink-0 self-start sm:self-center"
+                            aria-label="Log out of your account"
                         >
-                            <span className="flex items-center gap-2.5">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                    <circle cx="12" cy="12" r="3" />
-                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                                </svg>
-                                Settings
-                            </span>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-slate-300 dark:text-[var(--text-secondary)]">
-                                <polyline points="9 18 15 12 9 6" />
-                            </svg>
-                        </Link>
-
-                        <Link
-                            href="/upload"
-                            className="flex min-h-[44px] items-center justify-between px-5 py-3 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--background)] hover:text-[var(--text-primary)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--surface-muted)] dark:hover:text-[var(--text-primary)] sm:px-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]"
-                        >
-                            <span className="flex items-center gap-2.5">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                    <polyline points="14 2 14 8 20 8" />
-                                </svg>
-                                Knowledge Base
-                            </span>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-slate-300 dark:text-[var(--text-secondary)]">
-                                <polyline points="9 18 15 12 9 6" />
-                            </svg>
-                        </Link>
-                    </div>
-                </section>
-
-                {/* ── Logout ──────────────────────── */}
-                <section className="mt-6 mb-10">
-                    {logoutError && (
-                        <p role="alert" aria-live="assertive" className="mb-3 text-center text-sm text-[var(--error)] dark:text-[var(--error)]">
-                            {logoutError}
-                        </p>
-                    )}
-                    <button
-                        type="button"
-                        onClick={handleLogout}
-                        disabled={loggingOut}
-                        className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--error)_25%,var(--border))] bg-[var(--surface)] px-5 py-3 text-sm font-semibold text-[var(--error)] shadow-sm transition-all duration-150 hover:border-[color-mix(in_srgb,var(--error)_45%,var(--border))] hover:bg-[var(--error-soft)] dark:border-[color-mix(in_srgb,var(--error)_35%,var(--border))] dark:bg-[var(--surface)] dark:text-[var(--error)] dark:hover:border-red-800 dark:hover:bg-red-950/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                        aria-label="Log out of your account"
-                    >
-                        {loggingOut ? (
-                            <>
-                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-[color-mix(in_srgb,var(--error)_45%,var(--border))] border-t-red-600 dark:border-red-500 dark:border-t-red-400" />
-                                Logging out…
-                            </>
-                        ) : (
-                            <>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            {!loggingOut && (
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                                     <polyline points="16 17 21 12 16 7" />
                                     <line x1="21" y1="12" x2="9" y2="12" />
                                 </svg>
-                                Log out
-                            </>
-                        )}
-                    </button>
+                            )}
+                            {loggingOut ? "Signing out…" : "Sign out"}
+                        </Button>
+                    </div>
                 </section>
+                </div>
+                </div>
             </div>
         </PageFrame>
     );

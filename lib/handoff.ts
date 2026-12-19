@@ -23,6 +23,13 @@ export function normalizeEmail(value: unknown): string | null {
   return email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
+export function normalizePhone(value: unknown): string | null {
+  const phone = normalizeOptionalText(value, 32)?.replace(/\s+/g, " ") ?? null;
+  if (!phone || !/^[+]?[0-9()\s.-]+$/.test(phone)) return null;
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15 ? phone : null;
+}
+
 export function parseTranscript(value: unknown): HandoffTranscriptMessage[] {
   if (!Array.isArray(value)) return [];
   return value

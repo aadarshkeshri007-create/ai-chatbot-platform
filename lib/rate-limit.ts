@@ -28,9 +28,45 @@ type MemoryRateLimitEntry = {
   timestamps: number[];
 };
 const inMemoryLoginStore = new Map<string, MemoryRateLimitEntry>();
+const REDIS_TIMEOUT_MS = 1200;
+const REDIS_CIRCUIT_COOLDOWN_MS = 60_000;
+let redisCircuitOpenUntil = 0;
+
+function isRedisCircuitOpen(): boolean {
+  return Date.now() < redisCircuitOpenUntil;
+}
+
+function tripRedisCircuit(context: string): void {
+  const wasClosed = !isRedisCircuitOpen();
+  redisCircuitOpenUntil = Date.now() + REDIS_CIRCUIT_COOLDOWN_MS;
+  if (wasClosed) {
+    console.warn(`[rate-limit] Redis unreachable (${context}); pausing retries for ${REDIS_CIRCUIT_COOLDOWN_MS / 1000}s`);
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("REDIS_TIMEOUT")), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+function allowInMemoryDevFallback(): boolean {
+  return process.env.NODE_ENV === "development";
+}
 
 export function resetInMemoryRateLimits(): void {
   inMemoryLoginStore.clear();
+  redisCircuitOpenUntil = 0;
 }
 
 function checkInMemoryLimit(key: string, limit: number, windowMs: number): { allowed: boolean; retryAfter?: number } {
@@ -204,8 +240,20 @@ export async function checkPublicChatRateLimit(
   const clientIp = getClientIp(request);
   const identifier = `${assistantId}:${clientIp}`;
 
+  const devFallback = (): RateLimitResult => {
+    if (!allowInMemoryDevFallback()) return { status: "service_unavailable" };
+    const check = checkInMemoryLimit(`public_chat:${identifier}`, 10, 10_000);
+    return check.allowed
+      ? { status: "allowed" }
+      : { status: "rate_limited", retryAfter: check.retryAfter ?? 10 };
+  };
+
+  if (isRedisCircuitOpen()) {
+    return devFallback();
+  }
+
   try {
-    const result = await limiter.limit(identifier);
+    const result = await withTimeout(limiter.limit(identifier), REDIS_TIMEOUT_MS);
 
     if (result.success) {
       return { status: "allowed" };
@@ -217,13 +265,14 @@ export async function checkPublicChatRateLimit(
 
     return { status: "rate_limited", retryAfter };
   } catch {
+    tripRedisCircuit("public-chat");
     console.error("[public-chat]", {
       stage: "rate-limit",
       category: "backend-failure",
       code: "RATE_LIMIT_CHECK_FAILED",
       correlationId: correlationId ?? "unknown",
     });
-    return { status: "service_unavailable" };
+    return devFallback();
   }
 }
 
@@ -261,11 +310,27 @@ export async function checkHandoffPollRateLimit(
   const clientIp = getClientIp(request);
   const sessionIdentifier = `${handoffId}:${clientIp}`;
 
+  const devFallback = (): RateLimitResult => {
+    if (!allowInMemoryDevFallback()) return { status: "service_unavailable" };
+    const sessionCheck = checkInMemoryLimit(`handoff_poll_session:${sessionIdentifier}`, 15, 60_000);
+    const ipCheck = checkInMemoryLimit(`handoff_poll_ip:${clientIp}`, 30, 60_000);
+    if (sessionCheck.allowed && ipCheck.allowed) return { status: "allowed" };
+    const retryAfter = Math.max(sessionCheck.retryAfter ?? 0, ipCheck.retryAfter ?? 0) || 15;
+    return { status: "rate_limited", retryAfter };
+  };
+
+  if (isRedisCircuitOpen()) {
+    return devFallback();
+  }
+
   try {
-    const [sessionResult, ipResult] = await Promise.all([
-      handoffPollLimiterInstance.limit(sessionIdentifier),
-      handoffPollIpLimiterInstance.limit(clientIp),
-    ]);
+    const [sessionResult, ipResult] = await withTimeout(
+      Promise.all([
+        handoffPollLimiterInstance.limit(sessionIdentifier),
+        handoffPollIpLimiterInstance.limit(clientIp),
+      ]),
+      REDIS_TIMEOUT_MS,
+    );
 
     if (sessionResult.success && ipResult.success) {
       return { status: "allowed" };
@@ -278,8 +343,9 @@ export async function checkHandoffPollRateLimit(
 
     return { status: "rate_limited", retryAfter };
   } catch {
+    tripRedisCircuit("handoff-poll");
     console.error("[public-handoff] poll-rate-limit-check-failed");
-    return { status: "service_unavailable" };
+    return devFallback();
   }
 }
 
@@ -326,11 +392,28 @@ export async function checkLoginRateLimit(
     });
   }
 
+  const memoryFallback = (): RateLimitResult => {
+    const emailIpCheck = checkInMemoryLimit(`login_email_ip:${emailIpIdentifier}`, 5, 60_000);
+    const ipCheck = checkInMemoryLimit(`login_ip:${clientIp}`, 30, 60_000);
+    if (!emailIpCheck.allowed || !ipCheck.allowed) {
+      const retryAfter = Math.max(emailIpCheck.retryAfter ?? 0, ipCheck.retryAfter ?? 0) || 30;
+      return { status: "rate_limited", retryAfter };
+    }
+    return { status: "allowed" };
+  };
+
+  if (isRedisCircuitOpen()) {
+    return memoryFallback();
+  }
+
   try {
-    const [emailIpResult, ipResult] = await Promise.all([
-      loginEmailIpLimiterInstance.limit(emailIpIdentifier),
-      loginIpLimiterInstance.limit(clientIp),
-    ]);
+    const [emailIpResult, ipResult] = await withTimeout(
+      Promise.all([
+        loginEmailIpLimiterInstance.limit(emailIpIdentifier),
+        loginIpLimiterInstance.limit(clientIp),
+      ]),
+      REDIS_TIMEOUT_MS,
+    );
 
     if (emailIpResult.success && ipResult.success) {
       return { status: "allowed" };
@@ -343,14 +426,9 @@ export async function checkLoginRateLimit(
 
     return { status: "rate_limited", retryAfter };
   } catch {
+    tripRedisCircuit("auth-login");
     console.error("[auth-login] rate-limit-check-failed, falling back to in-memory protection");
-    const emailIpCheck = checkInMemoryLimit(`login_email_ip:${emailIpIdentifier}`, 5, 60_000);
-    const ipCheck = checkInMemoryLimit(`login_ip:${clientIp}`, 30, 60_000);
-    if (!emailIpCheck.allowed || !ipCheck.allowed) {
-      const retryAfter = Math.max(emailIpCheck.retryAfter ?? 0, ipCheck.retryAfter ?? 0) || 30;
-      return { status: "rate_limited", retryAfter };
-    }
-    return { status: "allowed" };
+    return memoryFallback();
   }
 }
 

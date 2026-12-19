@@ -1,39 +1,29 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { BrandMark } from "@/components/Field";
+import ThemeToggle from "@/components/ThemeToggle";
+import { WorkspaceIcon } from "@/components/workspace-shell/WorkspaceIcon";
+import { getWorkspaceSection } from "@/components/workspace-shell/navigation";
+import s from "@/components/workspace-shell/workspace-shell.module.css";
+
 type ChatHeaderProps = {
   onToggleSidebar: () => void;
+  sidebarOpen: boolean;
 };
 
-export default function ChatHeader({ onToggleSidebar }: ChatHeaderProps) {
+export default function ChatHeader({ onToggleSidebar, sidebarOpen }: ChatHeaderProps) {
+  const active = getWorkspaceSection(usePathname());
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--nav-border)] bg-[var(--nav-background)] px-3 transition-colors duration-150 lg:hidden">
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        {/* Mobile hamburger — 44px min touch target */}
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[var(--nav-text-secondary)] transition-all duration-150 hover:bg-[var(--nav-hover)] hover:text-[var(--nav-text-primary)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--nav-accent)]"
-          aria-label="Open workspace navigation"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="18" x2="21" y2="18" />
-          </svg>
-        </button>
-
+    <header className={s.toolbar}>
+      <div className={s.location}>
+        <button id="workspace-navigation-trigger" type="button" onClick={onToggleSidebar} className={s.menu} aria-label="Open workspace navigation"
+          aria-expanded={sidebarOpen} aria-controls="workspace-navigation"><WorkspaceIcon name="menu" size={21} /></button>
+        <span className={s.locationMark}><BrandMark size={18} /></span>
+        <span className={s.locationRoot}>Workspace</span>
+        {active && <><span aria-hidden="true" className={s.locationDivider}>/</span><span className={s.locationTitle}>{active.label}</span></>}
       </div>
-      <span className="text-sm font-semibold tracking-[-0.02em] text-[var(--nav-text-primary)]">SupportAI</span>
+      <ThemeToggle className={s.theme} />
     </header>
   );
 }
